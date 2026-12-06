@@ -4356,6 +4356,13 @@ use cellsweep
         strict(compile_cellsweep_placed placed.h)
         like(compile_cellsweep_placed placed.h "t#_[0][0] = t#_[0][0] + 1.0 * (double)(k1_ + 1);"
              "t#_[k1_][0] = t#_[k1_][0] + 1.0 / (double)(k1_ + 1);")
+        # A loop that gives way under grad leaves no node behind: written out
+        # in its place, the sweep is 2.5.0's, no adjoint array in it (C450).
+        file(WRITE "${OUT}/sweepgiven.ink"
+             "given(y_n[i<=1100]) = {\n    g_n = grad_(w = y_n) prod_(i=1)^2 sum_(j=1)^501 w[j]/100\n}\n")
+        set(args --compile sweepgiven.ink given -o given.h)
+        check(compile_cellsweep_given)
+        times(compile_cellsweep_given given.h "{{0.0}}" 0)
         # What stays refused under grad, in words naming what was written.
         file(WRITE "${OUT}/cellsweep_refused.ink"
              "refused(x_n, y_n[i<=1100]) = {\n"

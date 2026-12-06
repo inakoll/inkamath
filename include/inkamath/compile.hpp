@@ -6343,6 +6343,18 @@ private:
         const std::vector<Node>&             nodes = tape_->nodes;
         const std::size_t                    count = nodes.size();
         std::vector<std::optional<Adjoints>> adjoint(count + 1);
+        // What the body reads: what a loop that gave way left is no loop and
+        // holds no adjoint, so that the sweep written out in its place is as
+        // if it had not been tried (C450).
+        std::vector<bool> live(count + 1);
+        live[body] = true;
+        for (std::size_t n = count; n > 0; --n)
+            if (const Node& x = nodes[n - 1]; live[n]) {
+                live[x.a] = live[x.b] = true;
+                for (const Origin& from : x.from) live[from.first] = true;
+            } else {
+                tape_->nodes[n - 1].body = nullptr;
+            }
         // Each node's loop, the innermost; the loop at each iteration of
         // which it is made, or 0; the run of shared nodes it is in; its variable.
         std::vector<std::size_t> in(count + 1), home(count + 1), run(count + 1);
@@ -6372,6 +6384,7 @@ private:
                 need[n] = true;
         };
         for (std::size_t n = 1; n <= count; ++n) {
+            if (!live[n]) continue;
             const Node& x = nodes[n - 1];
             const Block by(x.body ? n : in[n], x.body ? 0 : run[n]);
             for (const std::size_t m : {x.a, x.b}) read(read, by, m);
