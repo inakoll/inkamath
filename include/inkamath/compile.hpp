@@ -5805,7 +5805,6 @@ private:
         const Code cell = Of(nan.empty() ? Atom(text) : Cell("(" + nan + text + ")", primary));
         const Part part = PartOf(matrix);
         if (!part) return cell;
-        if (!part->node) throw Unlooped("term reads " + Spelled(read) + " under grad", 0);
         return Parted(cell,
                       Record(Kind::Gather, {}, 0, {}, 0, 0, {{part->node, 0}},
                              (size.slices ? places[0] : "") + places[1] + places[2]),

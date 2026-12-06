@@ -15227,8 +15227,11 @@ Departures and findings:
 - **More gives way under grad**, each with its words past 1000 terms: a
   product, "whose terms are multiplied under grad", its adjoint needing
   the partial products the loop does not keep; a term whose part is there
-  only where a guard holds, "whose term reads a guard under grad"; and a
-  read at a place of a value whose part is no node.
+  only where a guard holds, "whose term reads a guard under grad". A
+  third, a read at a place of a value whose part is no node, was deleted
+  by the implementation review as unreachable: a loop under grad is in
+  reverse mode, where every part is a node but where the tape is set
+  aside, in a C function, a nest or a limit, none of which loops.
 - **Found implementing it**: a placed operand in a node's value, `k*w[1]`
   or `w[k]/k`, reached the header as its mark, "a control character in
   the header"; written as the loop's value writes it, pinned by
