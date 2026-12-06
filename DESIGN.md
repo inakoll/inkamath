@@ -15400,14 +15400,25 @@ For 2.6.0, increment 5 of *Loops in generated code*, by the owner's tank:
   - **The split**: a carried adjoint array is stored after every part that
     adds into it, where 2.5.0 stores a temporary after the part declaring
     it, so that a later part would read it stale.
-  - **Kinks, a departure accepted**: the loop is one body for every cell
-    and cannot merge what C323 merges. At kinks' clamp, `y[max(i - 1,
-    1)]/3` is y[1]/3 in cells 1 and 2, one node, which the interpreter
-    sweeps as (-(g_2 + g_1))/3, where the loop adds (-g_2)/3 and
-    (-g_1)/3: an ulp, 5.6e-17 at kinked's g[1]. A factor that is a power
-    of two is exact either way, and the tank's step scales a read of its
-    own cell, `2*u[i, j]`, or a sum of reads, so that no two of its nodes
-    are one.
+  - **Merging, a departure accepted**, ruled by `MANIFESTO.md`'s oracle,
+    a difference measured and explained: a looped sweep is one body for
+    every cell and sums each reader's term apart. Where the interpreter
+    merges equal nodes (C323), the step may part from it by rounding:
+    statically, as at kinks' clamp, where `y[max(i - 1, 1)]/3` is y[1]/3
+    in cells 1 and 2, one node the interpreter sweeps as (-(g_2 + g_1))/3
+    where the loop adds (-g_2)/3 and (-g_1)/3, 5.6e-17 at kinked's g[1],
+    and at a stencil whose factor is written on each term, `y[i - 1]/3 +
+    y[i]/3 + y[i + 1]/3`, each y[i]/3 one node for its three readers,
+    blurred 1.1e-16, an ulp, in 1255 of its 6144 cells; and by value, as
+    pinch's `x[i]*(v[1]*v[2])`, one node for every cell of one x where the
+    inputs repeat, pinch9 at ninths 1.7e-13, 48 ulps of g[1]. Distinct
+    data merges nothing: the other instances are held within 0. A factor
+    that is a power of two is exact either way, and the tank's step
+    scales a read of its own cell, `2*u[i, j]`, or a sum of reads, so that
+    no two of its nodes are one. Written-out sweeps, at 1000 or fewer,
+    stay as at 2.5.0: they merge as C323 does by what nodes are, blurred
+    at 1000 cells within 0, and by value they part already, reverse
+    mode's known departure, pinch9 at 1000 terms 1.8e-13.
   - **A fused multiply-add**: as before (C97).
   - **Refusals** name what was written, as 2.5.0's. What stays refused
     under grad, past 1000 terms: by a single value, forward mode, "a sum
@@ -15438,7 +15449,8 @@ For 2.6.0, increment 5 of *Loops in generated code*, by the owner's tank:
     push33's 1320 cells from the interpreter's at each step.
   - **What every cell shares swept at each iteration**: parts all 12 of
     pinch's gradients at five steps of six.
-  - **Merging as C323 does**: it merges by values the step alone knows.
+  - **Emulating the interpreter's merging in the loop**: a hash of nodes
+    at run time in C, for rounding alone.
   - **Adjoints from -0.0**, addition's identity, as a sum's: a cell no path
     reaches would read -0.0 where the interpreter's exact 0 reads 0.
 
@@ -15470,23 +15482,25 @@ For 2.6.0, increment 5 of *Loops in generated code*, by the owner's tank:
   fractions, and by its doubles and floats in the interpreter's order or
   the step's, none recorded: `pinch`, what every term and cell shares, at
   Xz's 1001 distinct values, and `pinned`, where it is swept in the body;
-  `kinks`, the clamp's ulp; `rods`, a rod's clamps by its field and its
-  conductivity; `guarding`, 1000 cells of h written out so that its step
-  splits and z's adjoint crosses parts; `sense33` and `push33`; the
-  owner's tank; and six refusals. cli.cmake's parts: `spec_cellsweep`
-  compiles the small models, strict, rods and sense33 in float, and holds
-  their sweeps' loops counting down, `if (k1_ == 0)`, the scatter through
-  the tables, no table and no forward loop added, sense33's and push33's
-  three arrays and the headers' sizes, and the refusals' words;
-  `spec_cellsweep_checks` checks pinchx, pinnedx and kinked for 6 steps,
-  within 0 and within kinked's 5.6e-17, and sensu, pushu, sensed and
-  pushed for 4, within 0; `spec_cellsweep_rods` rod and rodz for 6;
-  `spec_cellsweep_guard` guards for 6, in double, its guards.c holding
-  `_step1_(`, and in float, 1.7 units by Python's floats; and
-  `spec_cellsweep_tank` the owner's tank to the targets, sensitivity and
-  flatsensitivity held to 10 s in an optimised build, the three others by
-  their SHA-256 at 2.5.0, and tanksens and tankflatsens checked for 2
-  steps. Each fails today, by a refusal or a target missed.
+  `kinks`, the clamp's ulp; `blurs` and pinch9, merging by what nodes are
+  and by value; `rods`, a rod's clamps by its field and its conductivity;
+  `guarding`, 1000 cells of h written out so that its step splits and z's
+  adjoint crosses parts; `sense33` and `push33`; the owner's tank; and six
+  refusals. cli.cmake's parts: `spec_cellsweep` compiles the small models,
+  strict, rods and sense33 in float, and holds their sweeps' loops
+  counting down, `if (k1_ == 0)`, the scatter through the tables, no table
+  and no forward loop added, sense33's and push33's three arrays and the
+  headers' sizes, and the refusals' words; `spec_cellsweep_checks` checks
+  pinchx, pinnedx and kinked for 6 steps, within 0 and within kinked's
+  5.6e-17, and sensu, pushu, sensed and pushed for 4, within 0;
+  `spec_cellsweep_rods` rod and rodz for 6, and blurred and pinch9 within
+  their 1.1e-16 and 1.7e-13; `spec_cellsweep_guard` guards for 6, in
+  double, its guards.c holding `_step1_(`, and in float, 1.7 units by
+  Python's floats; and `spec_cellsweep_tank` the owner's tank to the
+  targets, sensitivity and flatsensitivity held to 10 s in an optimised
+  build, the three others by their SHA-256 at 2.5.0, and tanksens and
+  tankflatsens checked for 2 steps. Each fails today, by a refusal or a
+  target missed.
   `compile_cellsweep_values`, in part 8, holds 26 of the interpreter's
   values to Python's, kinked's g_n[1] the interpreter's own, and passes
   now.
@@ -15501,14 +15515,3 @@ For 2.6.0, increment 5 of *Loops in generated code*, by the owner's tank:
   five compiles 40 and two checks at 64x64 50. Each under 170. When built,
   the parts join `cli.cmake`'s regular ones, and docs/compile.md's row on
   loops names reverse mode, its *Refused* list the words above.
-
-  Found specifying it, for a ruling: **C323 merges more than a clamp**,
-  so that within 0 holds only where the interpreter merged no two nodes,
-  and kinks' departure is wider than its clamp. A stencil whose factor is
-  written on each term, `y[i - 1]/3 + y[i]/3 + y[i + 1]/3`, periodic or
-  clamped, divides each cell once for its three readers: at distinct
-  values, a loop's adjoint parts from the interpreter's in 447 of 1024
-  cells. And a product of one node by an input's value merges wherever
-  the values repeat: pinch at ninths, `x[i]*(v[1]*v[2])` one node for all
-  cells of one x, parts g[1] by 48 ulps; a regression, `w[1]*x[k] + w[2]`
-  at features of five values, parts both. pinch's Xz is distinct for this.

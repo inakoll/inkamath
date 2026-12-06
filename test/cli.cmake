@@ -4387,6 +4387,10 @@ use cellsweep
         seqcells(rod rod "rod: 6 steps from 0, against exact values" "rod\\.g${within0}"
                  "rod\\.h${within0}")
         seqcells(rodz rodz "rodz: 6 ${inexact}" "rodz\\.g${within0}" "rodz\\.h${within0}")
+        # Where the interpreter merges equal nodes, by what they are and by
+        # value, which the loop cannot: the ulps measured from it.
+        seqcells(blurred blurred "blurred: 6 ${inexact}" "blurred\\.g: within 1\\.1e-16${about}")
+        seqcells(pinch9 pinch9 "pinch9: 6 ${inexact}" "pinch9\\.g: within 1\\.7e-13${about}")
     endif()
     # The split: z's adjoint added to in several parts and read in a later
     # one, so that an addition a part does not carry on is lost; in float,

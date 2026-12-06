@@ -48,12 +48,13 @@ pinned(w = w12, x_n[i<=1001]) = {
 }
 pinnedx = pinned(x_n = Xz(n))
 
-# 'kinks', the departure accepted: at the clamp, damp's cells 1 and 2 both
-# divide y[1] by 3, which the interpreter records once (C323) and sweeps
-# once, (-(g_2 + g_1))/3, where the loop, one body for every cell, adds
-# (-g_2)/3 and (-g_1)/3. At Z the step's g_n[1] parts from the
-# interpreter's at n = 1, 4 and 5 by 2.8e-17, 5.6e-17 and 2.8e-17, an ulp
-# of the terms it sums, four of g_1[1]'s own, and every other cell within 0:
+# 'kinks', the departure accepted: where the interpreter merges equal
+# nodes (C323), the loop, one body for every cell, sums each reader apart.
+# At the clamp, damp's cells 1 and 2 both divide y[1] by 3, one node the
+# interpreter sweeps once, (-(g_2 + g_1))/3, where the loop adds (-g_2)/3
+# and (-g_1)/3. At Z the step's g_n[1] parts from the interpreter's at
+# n = 1, 4 and 5 by 2.8e-17, 5.6e-17 and 2.8e-17, an ulp of the terms it
+# sums, four of g_1[1]'s own, and every other cell within 0:
 #
 #     kinked: 6 steps from 0, against exact values until 0 and inexact ones from there
 #     kinked.g: within 5.6e-17
@@ -63,6 +64,34 @@ kinks(y_n[i<=1024]) = {
     g_n = grad_(w = y_n) energy(damp(w))
 }
 kinked = kinks(y_n = Z(n))
+
+# 'blurs', merged by what nodes are: each y[i]/3 is one node, read by three
+# cells, which the interpreter divides once, (g_(i+1) + g_i + g_(i-1))/3,
+# where the loop divides each reader's term. So the step parts from the
+# interpreter by an ulp, in 1255 of its 6144 cells at Z:
+#
+#     blurred: 6 steps from 0, against exact values until 0 and inexact ones from there
+#     blurred.g: within 1.1e-16
+#
+# Written out, at 1000 cells, it merges as the interpreter does, within 0.
+blur(y)[i<=1024] = y[mod(i - 2, 1024) + 1]/3 + y[i]/3 + y[mod(i, 1024) + 1]/3
+blurs(y_n[i<=1024]) = {
+    g_n = grad_(w = y_n) energy(blur(w))
+}
+blurred = blurs(y_n = Z(n))
+
+# pinch9, merged by value: at ninths, x[i]*(v[1]*v[2]) is one node for
+# every cell of one x, which the interpreter multiplies by x once, after
+# summing its cells' adjoints, where the loop multiplies each. So g[1] and
+# g[2] part from the interpreter's at every step, by 48 ulps of g[1]:
+#
+#     pinch9: 6 steps from 0, against exact values until 0 and inexact ones from there
+#     pinch9.g: within 1.7e-13
+#
+# Written out, at 1000 terms, 2.5.0's sweep parts alike, 1.8e-13: no sweep
+# fixed before the inputs are known can follow it.
+X9(t)[i<=1001] = ~(mod(i + t, 9)/9)
+pinch9 = pinch(x_n = X9(n))
 
 # 'rods', in one dimension: the clamped stencil of cellloops.ink's rod by a
 # conductivity of each cell, its sweep scattering into y's adjoint through
