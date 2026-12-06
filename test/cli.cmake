@@ -2170,7 +2170,7 @@ check(compile_grad_refused)
 # model compiled, strict, and what stays refused in its words; its
 # instances are test/CMakeLists.txt's checks.
 set(limgrad "${CMAKE_CURRENT_LIST_DIR}/compile/limgrad.ink")
-foreach(model IN ITEMS walks zero ended rooted fails constant beside kinks)
+foreach(model IN ITEMS walks zero ended rooted fails constant beside kinks celled)
     set(args --compile ${limgrad} ${model} -o limgrad_${model}.h)
     check(compile_limgrad_${model})
     strict(compile_limgrad_${model} limgrad_${model}.h)

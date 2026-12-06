@@ -333,7 +333,7 @@ foreach(checked IN ITEMS drift:calm drift:wild drift:spin drift:rough drift:brin
                          matpow:many matpow:back matpow:sing limgrad:twowalk limgrad:tozero
                          limgrad:toend limgrad:blowup limgrad:rootmix limgrad:nanheld
                          limgrad:nanout limgrad:atthird limgrad:alongside limgrad:vee
-                         transformer:unseen:4 transformer:tuned:4
+                         limgrad:cellbase transformer:unseen:4 transformer:tuned:4
                          split:carried:4 split:apart:4 split:twins:4 pendulum:one spin:twirl:20
                          iekf:walk:21
                          tip:reach tip:rested series:taylor series:wave series:later
@@ -897,7 +897,8 @@ foreach(report IN ITEMS
         "nanout:^nanout: 100 steps from 0, against exact values\nnanout\\.y${nanned} zn has no limit: a term is -?nan\n$"
         "atthird:^atthird: 100 steps from 0${inexact0}\natthird\\.y: within 0${about}\natthird\\.z: within 0${about}\n$"
         "alongside:^alongside: 100 steps from 0${inexact0}\nalongside\\.e: within 0${about}\nalongside\\.m: within 0${about}\nalongside\\.q: within 0${about}\n$"
-        "vee:^vee: 100 steps from 0${inexact0}\nvee\\.e: within 0${about}\nvee\\.w: within 0${about}\nvee\\.x: within 0${about}\nvee\\.y: within 0${about}\n$")
+        "vee:^vee: 100 steps from 0${inexact0}\nvee\\.e: within 0${about}\nvee\\.w: within 0${about}\nvee\\.x: within 0${about}\nvee\\.y: within 0${about}\n$"
+        "cellbase:^cellbase: 100 steps from 0${inexact0}\ncellbase\\.d: within 0${about}\ncellbase\\.g: within 0${about}\ncellbase\\.y: within 0${about}\n$")
     string(FIND "${report}" ":" colon)
     string(SUBSTRING "${report}" 0 ${colon} instance)
     math(EXPR colon "${colon} + 1")

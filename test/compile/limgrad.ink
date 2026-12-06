@@ -119,3 +119,15 @@ kinks(u_n) = {
     e_n = grad_(t = u_n) lim ee(t)
 }
 vee = kinks(u_n = ~((2*n - 99)/100))
+
+# 'cellbase': a base clause by cells starts each cell on its own, at j, on
+# the way to 2jx, its part by x 2j(1 - 2^-k); y reads g's second cell,
+# which a base taken whole as one cell did not have (C449).
+cb(x)_0[j<=2] = j
+cb(x)_k[j<=2] = cb(x)_(k-1)[j]/2 + j*x
+celled(u_n) = {
+    g_n = lim cb(u_n)
+    y_n = g_n[2]
+    d_n = grad_(t = u_n) lim cb(t)
+}
+cellbase = celled(u_n = ~(1/4 + n/400))

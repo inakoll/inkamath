@@ -4261,7 +4261,11 @@ private:
                                 if (c.guarded())
                                     throw Reason("a guarded base clause in a limit's terms");
                                 const Setting<Frame> own(frame_, {});
-                                bases[c.index()] = shaped(Emit(clause.expression));
+                                // By cells, every clause at its index at once, as a walk's (C449).
+                                if (!c.cells())
+                                    bases[c.index()] = shaped(Emit(clause.expression));
+                                else if (!bases.contains(c.index()))
+                                    bases[c.index()] = shaped(Chained(name, sequence, c.index()));
                             }
                             walked.first = (bases.empty() ? 0 : bases.rbegin()->first) + 1;
                             temporaries_ = walked.iterated;
