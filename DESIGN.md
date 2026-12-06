@@ -15505,13 +15505,18 @@ For 2.6.0, increment 5 of *Loops in generated code*, by the owner's tank:
   values to Python's, kinked's g_n[1] the interpreter's own, and passes
   now.
 
-  Time under the sanitizers, a Release build's scaled by 15 where not
-  measured. Measured in Release: each instance's interpreter, 0.06 to 0.13
-  s for 6 steps, 64x64 included; h's 1000 cells written out under grad
-  alone, 1.7 s to compile and 0.9 s for its C; 2.5.0's checks at 64x64,
-  0.4 to 0.8 s to write. Estimated, once built: `spec_cellsweep` 25 s,
-  seven compiles of about 2; `_checks` 45, six checks; `_rods` 15;
-  `_guard` 80, two compiles of h written out 60 of it; `_tank` 90, its
-  five compiles 40 and two checks at 64x64 50. Each under 170. When built,
-  the parts join `cli.cmake`'s regular ones, and docs/compile.md's row on
-  loops names reverse mode, its *Refused* list the words above.
+  Time under the sanitizers, measured in a Debug build with them, as CI's,
+  where the step does not yet compile and scaled from what does: quad's
+  check, 114 s in CI, takes 136 there and 2.75 s in Release, so a Release
+  time scales by about 40, not 15. Measured: each instance's interpreter,
+  1.8 to 5 s, and a check asks it four times, sensed's written out 155 s
+  of which its compile 143; 2.5.0's loops at 64x64, 1.8 to 2.3 s to
+  compile, flattened's tables 14; h's 1000 cells written out under grad
+  alone, 49 s to compile and 1.4 s for its C. Estimated, once built, on
+  that machine: `spec_cellsweep` 25 s, seven compiles of about 3;
+  `_checks` 126, seven checks; `_rods` 88, four; `_guard` 140, two
+  compiles of h written out 105 of it; `_tank` 100, its five compiles 40
+  and two checks at 64x64 60. Each under 170, `_guard` the nearest, 117 s
+  at CI's speed. When built, the parts join `cli.cmake`'s regular ones,
+  and docs/compile.md's row on loops names reverse mode, its *Refused*
+  list the words above.
