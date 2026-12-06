@@ -163,10 +163,11 @@ function(seqcells instance program first)
     endif()
 endfunction()
 
-# The cases run as nine tests under the sanitizers, the first four of about
-# equal time: PART 1 up to charpoly's refusal, 2 from it, 3 from eig's, 4
-# from the frequency response's, 5 and 6 compile/seqcells.ink's walks, 7 to
-# 9 compile/cellloops.ink's loops, and all where PART is not given.
+# The cases run as fourteen tests under the sanitizers, the first four of
+# about equal time: PART 1 up to charpoly's refusal, 2 from it, 3 from eig's,
+# 4 from the frequency response's, 5 and 6 compile/seqcells.ink's walks, 7 to
+# 9 compile/cellloops.ink's loops, 10 to 14 compile/cellsweep.ink's sweeps,
+# and all where PART is not given.
 if(NOT PART OR PART EQUAL 1)
 
 # Read from a pipe, it is a filter: no banner, no prompt, one answer for each
@@ -3868,7 +3869,7 @@ endif()
 # its words. Three parts under the sanitizers' 240 s: 7 the headers' lines
 # and the refusals, 8 the 32x32 instances, 9 the full tank and the 32x32
 # tank in float.
-if(NOT PART OR PART GREATER 6 OR PART MATCHES "^spec_cellsweep")
+if(NOT PART OR PART GREATER 6)
     file(MAKE_DIRECTORY "${OUT}")
     set(story "${CMAKE_CURRENT_LIST_DIR}/compile/cellloops.ink")
     set(float "")
@@ -4104,11 +4105,11 @@ if(NOT PART OR PART GREATER 6 OR PART MATCHES "^spec_cellsweep")
         set(stdout "")
 
     endif()
-    # Reverse-mode grad through cell loops (DESIGN.md, next in line): the
-    # values of compile/cellsweep.ink's instances, by Python's fractions, and
-    # by its doubles in the order the interpreter sweeps, kinked's g_n[1] its
-    # own, an ulp from the loop's; which --check then holds the sweep to,
-    # once built.
+    # Reverse-mode grad through cell loops (DESIGN.md, done after the
+    # phases): the values of compile/cellsweep.ink's instances, by Python's
+    # fractions, and by its doubles in the order the interpreter sweeps,
+    # kinked's g_n[1] its own, an ulp from the loop's; which --check holds
+    # the sweep to in parts 11 to 14.
     if(NOT PART OR PART EQUAL 8)
         file(COPY "${CMAKE_CURRENT_LIST_DIR}/compile/cellsweep.ink" DESTINATION "${OUT}")
         file(WRITE "${OUT}/sweepvalues.ink" [=[
@@ -4259,13 +4260,11 @@ use cellsweep
     endif()
 
 
-    # Specified, not yet built (DESIGN.md, next in line): reverse-mode grad
-    # through cell loops and long sums, compile/cellsweep.ink. Five parts,
-    # each under 170 s under the sanitizers once built: spec_cellsweep the
-    # headers' lines and what stays refused, spec_cellsweep_checks the small
-    # models checked, spec_cellsweep_rods the rod, spec_cellsweep_guard the
-    # split step in double and float, and spec_cellsweep_tank the owner's
-    # tank. Each fails until the sweep loops.
+    # Reverse-mode grad through cell loops and long sums (DESIGN.md, done
+    # after the phases), compile/cellsweep.ink. Five parts, each under 170 s
+    # under the sanitizers: 10 the headers' lines and what stays refused, 11
+    # the small models checked, 12 the rod, 13 the split step in double and
+    # float, and 14 the owner's tank.
     set(sweep "${CMAKE_CURRENT_LIST_DIR}/compile/cellsweep.ink")
     # A header holding a text n times.
     function(times name file text n)
@@ -4274,7 +4273,7 @@ use cellsweep
             message(SEND_ERROR "${name}: ${file} holds '${text}' ${got} times, not ${n}")
         endif()
     endfunction()
-    if(PART STREQUAL "spec_cellsweep")
+    if(NOT PART OR PART EQUAL 10)
         file(MAKE_DIRECTORY "${OUT}/float")
         foreach(model IN ITEMS pinch kinks rods sense33 push33 float/rods float/sense33)
             get_filename_component(name ${model} NAME)
@@ -4377,7 +4376,7 @@ use cellsweep
         check(compile_cellsweep_refused)
     endif()
     set(story "${sweep}")
-    if(PART STREQUAL "spec_cellsweep_checks" AND CC_ID MATCHES "^(GNU|Clang|AppleClang)$")
+    if((NOT PART OR PART EQUAL 11) AND CC_ID MATCHES "^(GNU|Clang|AppleClang)$")
         # What every term or cell shares swept once, at its place, within 0;
         # and kinks' ulp at the clamp, the departure accepted.
         set(count 6)
@@ -4394,7 +4393,7 @@ use cellsweep
                      "${instance}\\.gradient${within0}")
         endforeach()
     endif()
-    if(PART STREQUAL "spec_cellsweep_rods" AND CC_ID MATCHES "^(GNU|Clang|AppleClang)$")
+    if((NOT PART OR PART EQUAL 12) AND CC_ID MATCHES "^(GNU|Clang|AppleClang)$")
         set(count 6)
         seqcells(rod rod "rod: 6 steps from 0, against exact values" "rod\\.g${within0}"
                  "rod\\.h${within0}")
@@ -4408,7 +4407,7 @@ use cellsweep
     # one, so that an addition a part does not carry on is lost; in float,
     # Python's floats in the step's order 1.7 units, where adjoints summed
     # in double give 1.1.
-    if(PART STREQUAL "spec_cellsweep_guard" AND CC_ID MATCHES "^(GNU|Clang|AppleClang)$")
+    if((NOT PART OR PART EQUAL 13) AND CC_ID MATCHES "^(GNU|Clang|AppleClang)$")
         set(count 6)
         file(REMOVE "${OUT}/guards.c")
         seqcells(guards guards "guards: 6 ${inexact}" "guards\\.g${within0}")
@@ -4440,7 +4439,8 @@ use cellsweep
         seqcells(guards guardsf "guards: 6 steps from 0 in float, against exact values until 0 and inexact ones from there"
                  "guards\\.g: within [0-9.e+-]+, 1\\.7 units of a float${about}")
     endif()
-    if(PART STREQUAL "spec_cellsweep_tank")
+    if(NOT PART OR PART EQUAL 14)
+        set(float "")
         # The owner's tank at 64x64: sensitivity was 4,655,164 bytes in
         # 114,926 lines and 46 s, flatsensitivity refused after 37 s. In an
         # optimised build each is held to 10 s, a tripwire for its target of

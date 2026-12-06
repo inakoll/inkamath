@@ -6380,9 +6380,9 @@ private:
             need[n] = need[n] || (x.body && !x.place.empty());
         }
         // Each variable made from 0.0 where its loop's iteration begins.
-        const auto declare = [&](std::size_t loop) {
+        const auto declare = [&](std::size_t owner) {
             for (std::size_t n = 1; n <= count; ++n)
-                if (need[n] && home[n] == loop) {
+                if (need[n] && home[n] == owner) {
                     const Extent      e     = nodes[n - 1].extent;
                     const std::string zeros = Dimensions(e).empty() ? "0.0"
                                               : e.slices            ? "{{{0.0}}}"

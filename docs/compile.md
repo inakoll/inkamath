@@ -107,6 +107,7 @@ What compiles
 | A sequence read at `x_(2*m)`, or held at `y_(floor(n/2))` | at another rate ([Rates](#rates-and-optional-inputs)) | [`rates.ink`](../test/compile/rates.ink) |
 | An optional input, `z_n?` | followed in the step by its flag ([Optional inputs](#optional-inputs)) | [`optional.ink`](../test/compile/optional.ink) |
 | A definition by cells of more than 1000 cells, a sum or a product of more than 1000 terms | a loop nest, its body compiled once, each array a local of the step, so that one of about 362x362 doubles fills MSVC's default 1 MB stack; a place that is not affine in the loops' indices is a table at file scope | [`cellloops.ink`](../test/compile/cellloops.ink) steps a 64x64 wave tank in a 4 KB header, 1 MB written out, and sums its misfit |
+| The same under a `grad` in reverse mode, by a point of several cells or by several names | swept again counting down, its body's values computed again; an adjoint summed over the iterations an array from 0.0, each reader's term added into it at its place in the order the interpreter sweeps it; what every iteration shares swept in the last, `if (k1_ == 0)`. Where the interpreter merges equal nodes, the step may part from it by rounding | [`cellsweep.ink`](../test/compile/cellsweep.ink) takes the 64x64 tank's grad by its 4096 speeds in a 6 KB header, 4.6 MB written out |
 
 Refused for now
 ---------------
@@ -142,10 +143,11 @@ is compiled by name. Refused:
 - For now, an argument of an inner instance's optional input that reads a
   sequence's chain back in time, or holds it.
 - For now, a sum or a product of more than 1000 terms that cannot loop,
-  saying why: under grad, its index read in an exponent, a comparison, a
-  guard or a call of what moves, a cell read at a place that is no sum of
-  whole multiples of the loops' indices and a constant, a limit in its term,
-  or terms that are matrices.
+  saying why: under grad by a single value, forward mode, or under a
+  derivative of a derivative; its index read in an exponent, a comparison, a
+  guard or a call of what moves; a cell read at a place that is no sum of
+  whole multiples of the loops' indices and a constant; a derivative or a
+  limit in its term; or terms that are matrices, or multiplied under grad.
 
 Building a header
 -----------------

@@ -89,10 +89,7 @@ set(timed "$<NOT:$<CONFIG:Debug>>")
 if(INKAMATH_SANITIZE)
     set(timed 0)
 endif()
-# The spec_ parts specify reverse-mode grad through cell loops (DESIGN.md,
-# next in line), and fail by design until it is built.
-foreach(part 1 2 3 4 5 6 7 8 9 spec_cellsweep spec_cellsweep_checks spec_cellsweep_rods
-             spec_cellsweep_guard spec_cellsweep_tank)
+foreach(part 1 2 3 4 5 6 7 8 9 10 11 12 13 14)
     add_test(NAME cli_${part}
              COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:inkamath_cli> -DPART=${part}
                      -DOUT=${CMAKE_CURRENT_BINARY_DIR}/cli_${part}
