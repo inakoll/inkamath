@@ -4033,7 +4033,7 @@ if(NOT PART OR PART GREATER 6 OR PART MATCHES "^spec_cellsweep")
         # A value of 1100 cells that reads only its place, a constant matrix.
         file(WRITE "${OUT}/cellloops_placed.ink" "pv[i<=1100] = mod(i, 4)/4\n"
              "placed(y_n[i<=1100]) = {\n    x_n[i<=1100] = y_n[i]*pv[i]\n}\n")
-        set(args --compile cellloops_sweepplaced.ink placed -o placed.h)
+        set(args --compile cellloops_placed.ink placed -o placed.h)
         check(compile_cellloops_placed)
         like(compile_cellloops_placed placed.h
              "\nstatic const double placed_table#_[1100] = {0.25, 0.5, 0.75, 0.0, 0.25, "
