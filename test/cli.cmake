@@ -3868,7 +3868,7 @@ endif()
 # its words. Three parts under the sanitizers' 240 s: 7 the headers' lines
 # and the refusals, 8 the 32x32 instances, 9 the full tank and the 32x32
 # tank in float.
-if(NOT PART OR PART GREATER 6)
+if(NOT PART OR PART GREATER 6 OR PART MATCHES "^spec_cellsweep")
     file(MAKE_DIRECTORY "${OUT}")
     set(story "${CMAKE_CURRENT_LIST_DIR}/compile/cellloops.ink")
     set(float "")
@@ -4104,6 +4104,99 @@ if(NOT PART OR PART GREATER 6)
         set(stdout "")
 
     endif()
+    # Reverse-mode grad through cell loops (DESIGN.md, next in line): the
+    # values of compile/cellsweep.ink's instances, by Python's fractions, and
+    # by its doubles in the order the interpreter sweeps, kinked's g_n[1] its
+    # own, an ulp from the loop's; which --check then holds the sweep to,
+    # once built.
+    if(NOT PART OR PART EQUAL 8)
+        file(COPY "${CMAKE_CURRENT_LIST_DIR}/compile/cellsweep.ink" DESTINATION "${OUT}")
+        file(WRITE "${OUT}/sweepvalues.ink" [=[
+>> use cellsweep
+use cellsweep
+
+>> [cellsweep.pinched.g_0[1], cellsweep.pinched.g_0[2], cellsweep.pinched.g_0[12]] == [-15799/2048, 121005/4096, 34201/512]
+1
+
+>> cellsweep.pinched.g_1 == [-5963/768; 22669/768; 51301/768; 51301/768; 51301/768; 51301/768; 51301/768; 51301/768; 51301/768; 51301/768; 51301/768; 51301/768]
+1
+
+>> cellsweep.pinchx.g_0 == [~-31.939323165552068; ~17.27097090194482; ~66.48126496944171; ~66.48126496944171; ~66.48126496944171; ~66.48126496944171; ~66.48126496944171; ~66.48126496944171; ~66.48126496944171; ~66.48126496944171; ~66.48126496944171; ~66.48126496944171]
+~1
+
+>> cellsweep.pinchx.g_5 == [~-31.9316958919936; ~17.2748361574885; ~66.4813682069706; ~66.4813682069706; ~66.4813682069706; ~66.4813682069706; ~66.4813682069706; ~66.4813682069706; ~66.4813682069706; ~66.4813682069706; ~66.4813682069706; ~66.4813682069706]
+~1
+
+>> [cellsweep.kinked.g_1[1], cellsweep.kinked.g_4[1], cellsweep.kinked.g_5[1]] == [~-0.037037037037037035, ~0.2592592592592592, ~0.24691358024691362]
+~1
+
+>> [cellsweep.kinked.g_4[2], cellsweep.kinked.g_4[512], cellsweep.kinked.g_4[1024]] == [~0.14814814814814814, ~0.14814814814814814, ~0.6666666666666666]
+~1
+
+>> [cellsweep.rod.g_0[1], cellsweep.rod.g_0[2], cellsweep.rod.g_0[512], cellsweep.rod.g_0[1023], cellsweep.rod.g_0[1024]] == [27/64, 9/32, 1/4, 45/64, 7/32]
+1
+
+>> [cellsweep.rod.h_0[1], cellsweep.rod.h_0[2], cellsweep.rod.h_0[1024]] == [5/64, 0, 9/64]
+1
+
+>> [cellsweep.rod.g_3[1], cellsweep.rod.g_3[2], cellsweep.rod.g_3[512], cellsweep.rod.g_3[1023], cellsweep.rod.g_3[1024]] == [9/64, 9/64, 15/64, 41/64, 37/64]
+1
+
+>> [cellsweep.rod.h_3[1], cellsweep.rod.h_3[2], cellsweep.rod.h_3[1024]] == [1/64, 0, -11/64]
+1
+
+>> [cellsweep.rodz.g_0[1], cellsweep.rodz.g_0[2], cellsweep.rodz.g_0[700], cellsweep.rodz.g_0[1024]] == [~0.37499999999999994, ~0.26388888888888895, ~0.4704861111111112, ~0.4166666666666667]
+~1
+
+>> [cellsweep.rodz.h_0[1], cellsweep.rodz.h_0[700], cellsweep.rodz.h_0[1024]] == [~0.06172839506172839, ~-6.167905692361981e-17, ~-0.11111111111111116]
+~1
+
+>> [cellsweep.rodz.g_5[1], cellsweep.rodz.g_5[2], cellsweep.rodz.g_5[700], cellsweep.rodz.g_5[1024]] == [~0.75, ~0.36111111111111105, ~0.3888888888888889, ~0.4583333333333333]
+~1
+
+>> [cellsweep.rodz.h_5[1], cellsweep.rodz.h_5[700], cellsweep.rodz.h_5[1024]] == [~-0.16049382716049382, ~0.0, ~0.1111111111111111]
+~1
+
+>> [cellsweep.guards.g_0[1], cellsweep.guards.g_0[24], cellsweep.guards.g_0[25], cellsweep.guards.g_0[1000], cellsweep.guards.g_0[1001], cellsweep.guards.g_0[1024]] == [~0.5343697607072092, ~0.831275720164609, ~1.5086114921505869, ~3.0371894528273127, ~0.9347660417619266, ~2.0597469897881417]
+~1
+
+>> [cellsweep.guards.g_5[1], cellsweep.guards.g_5[24], cellsweep.guards.g_5[25], cellsweep.guards.g_5[1000], cellsweep.guards.g_5[1001], cellsweep.guards.g_5[1024]] == [~1.8030787989635728, ~1.4897119341563787, ~1.1539399481786312, ~3.8475842097241277, ~1.5384849870446577, ~4.804450541076056]
+~1
+
+>> [cellsweep.sensu.gradient_0[1, 1], cellsweep.sensu.gradient_0[17, 23], cellsweep.sensu.gradient_0[33, 40]] == [81/2048, -13/32, 273/2048]
+1
+
+>> [cellsweep.sensu.gradient_3[1, 1], cellsweep.sensu.gradient_3[17, 23], cellsweep.sensu.gradient_3[33, 40]] == [-1695/2048, 5/32, -79/2048]
+1
+
+>> [cellsweep.pushu.gradient_0[1, 1], cellsweep.pushu.gradient_0[17, 23], cellsweep.pushu.gradient_0[33, 40]] == [2589/2048, 201/128, 1219/2048]
+1
+
+>> [cellsweep.pushu.gradient_3[1, 1], cellsweep.pushu.gradient_3[17, 23], cellsweep.pushu.gradient_3[33, 40]] == [3325/2048, 79/128, 2515/2048]
+1
+
+>> [cellsweep.sensed.gradient_0[1, 1], cellsweep.sensed.gradient_0[17, 23], cellsweep.sensed.gradient_0[33, 40]] == [~0.26785714285714285, ~-0.8749999999999999, ~0.32908163265306123]
+~1
+
+>> [cellsweep.sensed.gradient_3[1, 1], cellsweep.sensed.gradient_3[17, 23], cellsweep.sensed.gradient_3[33, 40]] == [~-0.19387755102040805, ~0.24553571428571427, ~-0.3443877551020407]
+~1
+
+>> [cellsweep.pushed.gradient_0[1, 1], cellsweep.pushed.gradient_0[17, 23], cellsweep.pushed.gradient_0[33, 40]] == [~0.8113839285714286, ~1.671875, ~1.5524553571428572]
+~1
+
+>> [cellsweep.pushed.gradient_3[1, 1], cellsweep.pushed.gradient_3[17, 23], cellsweep.pushed.gradient_3[33, 40]] == [~1.3325892857142856, ~0.954799107142857, ~-1.3091517857142854]
+~1
+
+>> [cellsweep.tanksens.gradient_1[1, 1], cellsweep.tanksens.gradient_1[17, 40], cellsweep.tanksens.gradient_1[64, 64]] == [~0.0637755102040816, ~0.24553571428571427, ~-0.0586734693877551]
+~1
+
+>> cellsweep.tanksens.gradient_1 == cellsweep.tankflatsens.gradient_1
+~1
+]=])
+        set(args --check sweepvalues.ink)
+        set(stdout "sweepvalues.ink: 27 answers, each as recorded\n")
+        check(compile_cellsweep_values)
+    endif()
     # Each instance at 32x32 checked for 6 steps, apart from the headers'
     # lines to share the parts' time.
     if((NOT PART OR PART EQUAL 8) AND CC_ID MATCHES "^(GNU|Clang|AppleClang)$")
@@ -4163,6 +4256,223 @@ if(NOT PART OR PART GREATER 6)
                  "seen\\.objective: within [0-9.e+-]+, [0-9](\\.[0-9])? ${units}")
         seqcells(flat flatf "flat: ${infloat}"
                  "flat\\.objective: within [0-9.e+-]+, ([0-9](\\.[0-9])?|[1-9][0-9]|1(\\.[0-9])?e\\+02) ${units}")
+    endif()
+
+
+    # Specified, not yet built (DESIGN.md, next in line): reverse-mode grad
+    # through cell loops and long sums, compile/cellsweep.ink. Five parts,
+    # each under 170 s under the sanitizers once built: spec_cellsweep the
+    # headers' lines and what stays refused, spec_cellsweep_checks the small
+    # models checked, spec_cellsweep_rods the rod, spec_cellsweep_guard the
+    # split step in double and float, and spec_cellsweep_tank the owner's
+    # tank. Each fails until the sweep loops.
+    set(sweep "${CMAKE_CURRENT_LIST_DIR}/compile/cellsweep.ink")
+    # A header holding a text n times.
+    function(times name file text n)
+        count(got ${file} "${text}")
+        if(NOT got EQUAL n)
+            message(SEND_ERROR "${name}: ${file} holds '${text}' ${got} times, not ${n}")
+        endif()
+    endfunction()
+    if(PART STREQUAL "spec_cellsweep")
+        file(MAKE_DIRECTORY "${OUT}/float")
+        foreach(model IN ITEMS pinch kinks rods sense33 push33 float/rods float/sense33)
+            get_filename_component(name ${model} NAME)
+            set(args --compile ${sweep} ${name} -o ${model}.h)
+            set(warn "")
+            if(model MATCHES "^float/")
+                set(args ${args} --float)
+                set(warn -Wdouble-promotion)
+                set(name float)
+            endif()
+            file(REMOVE "${OUT}/${model}.h")
+            check(compile_cellsweep_${name})
+            strict(compile_cellsweep_${name} ${model}.h ${warn})
+        endforeach()
+        # The sum's sweep counting down; what every term shares and what
+        # every cell of lift shares, each swept in its loop's last iteration;
+        # and no loop for the sum's value, which nobody reads.
+        if(EXISTS "${OUT}/pinch.h")
+            like(compile_cellsweep_pinch pinch.h "for (int k1_ = 1000; k1_ >= 0; --k1_)"
+                 "if (k1_ == 0)")
+            times(compile_cellsweep_pinch pinch.h "_ == 0)" 2)
+            times(compile_cellsweep_pinch pinch.h "for (int k1_ = 0;" 0)
+            smaller(compile_cellsweep_pinch pinch.h 8000)
+        endif()
+        # Each adjoint scattered through the clamps' tables, as 'a = a + c',
+        # in a nest counting down; no table added for the sweep.
+        if(EXISTS "${OUT}/kinks.h")
+            like(compile_cellsweep_kinks kinks.h "for (int i1_ = 1023; i1_ >= 0; --i1_)"
+                 "t#_[kinks_table#_[i1_]][0] = t#_[kinks_table#_[i1_]][0] + ")
+            times(compile_cellsweep_kinks kinks.h "static const int kinks_table" 1)
+            smaller(compile_cellsweep_kinks kinks.h 12000)
+        endif()
+        if(EXISTS "${OUT}/rods.h")
+            like(compile_cellsweep_rods rods.h
+                 "t#_[rods_table#_[i1_]][0] = t#_[rods_table#_[i1_]][0] + ")
+            times(compile_cellsweep_rods rods.h "for (int i1_ = 1023; i1_ >= 0; --i1_)" 2)
+            times(compile_cellsweep_rods rods.h "for (int k1_ = 1023; k1_ >= 0; --k1_)" 2)
+            times(compile_cellsweep_rods rods.h "for (int k1_ = 0;" 0)
+            times(compile_cellsweep_rods rods.h "static const int rods_table" 2)
+            smaller(compile_cellsweep_rods rods.h 20000)
+        endif()
+        # Three arrays of [33][40], the step's cells, their adjoint and the
+        # point's, so none added to the forward pass, and no loop of the
+        # misfit's value; the four wraps' tables read again by the sweep,
+        # push33's scattering through them, each index its own extent.
+        foreach(model IN ITEMS sense33 push33)
+            if(NOT EXISTS "${OUT}/${model}.h")
+                continue()
+            endif()
+            times(compile_cellsweep_${model} ${model}.h "_[33][40]" 3)
+            times(compile_cellsweep_${model} ${model}.h "for (int k1_ = 0;" 0)
+            times(compile_cellsweep_${model} ${model}.h "for (int i1_ = 0; i1_ < 33; ++i1_)" 1)
+            times(compile_cellsweep_${model} ${model}.h "static const int ${model}_table" 4)
+            like(compile_cellsweep_${model} ${model}.h "for (int i1_ = 32; i1_ >= 0; --i1_)"
+                 "for (int j1_ = 39; j1_ >= 0; --j1_)" "for (int k1_ = 32; k1_ >= 0; --k1_)"
+                 "for (int k2_ = 39; k2_ >= 0; --k2_)")
+            smaller(compile_cellsweep_${model} ${model}.h 10000)
+        endforeach()
+        if(EXISTS "${OUT}/push33.h")
+            like(compile_cellsweep_push33 push33.h
+                 "t#_[push33_table#_[i1_]][j1_] = t#_[push33_table#_[i1_]][j1_] + "
+                 "t#_[i1_][push33_table#_[j1_]] = t#_[i1_][push33_table#_[j1_]] + ")
+        endif()
+        if(EXISTS "${OUT}/float/rods.h")
+            like(compile_cellsweep_float float/rods.h "float t#_[1024][1]")
+        endif()
+        if(EXISTS "${OUT}/float/sense33.h")
+            like(compile_cellsweep_float float/sense33.h "float t#_[33][40]")
+        endif()
+
+        # What stays refused under grad, in words naming what was written.
+        file(WRITE "${OUT}/cellsweep_refused.ink"
+             "refused(x_n, y_n[i<=1100]) = {\n"
+             "    a_n = grad_(t = x_n) sum_(k=1)^1001 t/k\n"
+             "    b_n = grad_(w = y_n) sum_(k=1)^1001 w[k]^k\n"
+             "    c_n = grad_(w = y_n) grad_(t = x_n) sum_(k=1)^1001 t*w[k]\n"
+             "    d_n = grad_(w = y_n) max_(k=1)^1001 w[k]\n"
+             "    e_n = grad_(w = y_n) sum_(k=1)^1001 grad_(t = x_n) t*w[k]\n"
+             "    f_n = grad_(w = y_n) [1, 1]*sum_(k=1)^1001 [w[k]; 1]/k\n}\n")
+        set(args --compile cellsweep_refused.ink refused)
+        string(CONCAT stdout "cannot compile a: a sum or a product of more than 1000 terms under grad by t, a single value, for now\n"
+                      "cannot compile b: a sum or a product of more than 1000 terms whose term reads k in an exponent, for now\n"
+                      "cannot compile c: a sum or a product of more than 1000 terms under a derivative of a derivative, for now\n"
+                      "cannot compile d: the maximum has more than 1000 terms\n"
+                      "cannot compile e: a sum or a product of more than 1000 terms whose term reads a derivative, for now\n"
+                      "cannot compile f: a sum or a product of more than 1000 terms whose terms are 2x1 matrices, for now\n")
+        set(exit 1)
+        check(compile_cellsweep_refused)
+    endif()
+    set(story "${sweep}")
+    if(PART STREQUAL "spec_cellsweep_checks" AND CC_ID MATCHES "^(GNU|Clang|AppleClang)$")
+        # What every term or cell shares swept once, within 0; and kinks'
+        # ulp at the clamp, the departure accepted.
+        set(count 6)
+        seqcells(pinchx pinchx "pinchx: 6 ${inexact}" "pinchx\\.g${within0}")
+        seqcells(kinked kinked "kinked: 6 ${inexact}" "kinked\\.g: within 5\\.6e-17${about}")
+        set(count 4)
+        foreach(instance IN ITEMS sensu pushu)
+            seqcells(${instance} ${instance} "${instance}: 4 steps from 0, against exact values"
+                     "${instance}\\.gradient${within0}")
+        endforeach()
+        foreach(instance IN ITEMS sensed pushed)
+            seqcells(${instance} ${instance} "${instance}: 4 ${inexact}"
+                     "${instance}\\.gradient${within0}")
+        endforeach()
+    endif()
+    if(PART STREQUAL "spec_cellsweep_rods" AND CC_ID MATCHES "^(GNU|Clang|AppleClang)$")
+        set(count 6)
+        seqcells(rod rod "rod: 6 steps from 0, against exact values" "rod\\.g${within0}"
+                 "rod\\.h${within0}")
+        seqcells(rodz rodz "rodz: 6 ${inexact}" "rodz\\.g${within0}" "rodz\\.h${within0}")
+    endif()
+    # The split: z's adjoint added to in several parts and read in a later
+    # one, so that an addition a part does not carry on is lost; in float,
+    # Python's floats in the step's order 1.7 units at most.
+    if(PART STREQUAL "spec_cellsweep_guard" AND CC_ID MATCHES "^(GNU|Clang|AppleClang)$")
+        set(count 6)
+        file(REMOVE "${OUT}/guards.c")
+        seqcells(guards guards "guards: 6 ${inexact}" "guards\\.g${within0}")
+        if(EXISTS "${OUT}/guards.c")
+            holds(compile_cellsweep_guard guards.c "_step1_(")
+        endif()
+        set(float --float)
+        seqcells(guards guardsf "guards: 6 steps from 0 in float, against exact values until 0 and inexact ones from there"
+                 "guards\\.g: within [0-9.e+-]+, [0-9](\\.[0-9])? units of a float${about}")
+    endif()
+    if(PART STREQUAL "spec_cellsweep_tank")
+        # The owner's tank at 64x64: sensitivity was 4,655,164 bytes in
+        # 114,926 lines and 46 s, flatsensitivity refused after 37 s. In an
+        # optimised build each is held to 10 s, a tripwire for its target of
+        # 1 s that a shared runner's noise does not reach.
+        set(tank "${CMAKE_CURRENT_LIST_DIR}/../benchmarks/wave2d_64x64.ink")
+        set(limit ${CASE_TIMEOUT})
+        set(sensitivity "")
+        set(flatsensitivity "")
+        if(TIMED)
+            set(limit 10)
+        endif()
+        foreach(model IN ITEMS sensitivity:10000 flatsensitivity:50000)
+            string(REPLACE ":" ";" model "${model}")
+            list(GET model 1 bytes)
+            list(GET model 0 model)
+            file(REMOVE "${OUT}/${model}.h")
+            execute_process(COMMAND "${EXE}" --compile "${tank}" ${model} -o ${model}.h
+                            WORKING_DIRECTORY "${OUT}" RESULT_VARIABLE code
+                            OUTPUT_VARIABLE said ERROR_VARIABLE said TIMEOUT ${limit})
+            if(NOT code STREQUAL "0")
+                message(SEND_ERROR "compile_cellsweep_${model}: ${code}, in ${limit} s\n${said}")
+                continue()
+            endif()
+            strict(compile_cellsweep_${model} ${model}.h)
+            smaller(compile_cellsweep_${model} ${model}.h ${bytes})
+            file(SIZE "${OUT}/${model}.h" size)
+            if(size LESS bytes)
+                set(${model} 1)
+            endif()
+        endforeach()
+        if(sensitivity)
+            file(READ "${OUT}/sensitivity.h" header)
+            string(REGEX MATCHALL "\n" lines "${header}")
+            list(LENGTH lines lines)
+            if(NOT lines LESS 200)
+                message(SEND_ERROR "compile_cellsweep_sensitivity: sensitivity.h is ${lines} lines, not under 200")
+            endif()
+        endif()
+        if(flatsensitivity)
+            like(compile_cellsweep_flatsensitivity flatsensitivity.h
+                 "t#_[flatsensitivity_table#_[k1_]][flatsensitivity_table#_[k1_]] = t#_[flatsensitivity_table#_[k1_]][flatsensitivity_table#_[k1_]] + ")
+            times(compile_cellsweep_flatsensitivity flatsensitivity.h
+                  "static const int flatsensitivity_table" 4)
+        endif()
+        # forward, nested and flattened byte for byte as at 2.5.0.
+        foreach(model IN ITEMS forward:5a5c0d65e9ab81f0edef1cef6c8f626b24f6894c69dccea460860349dc5e587c
+                               nested:55066914b40bc553215cdada22a75414b6704394730b2e784143f974a4cc5527
+                               flattened:b286b316903ae37e79c9482d54fb3288037e6f809bd628db6a4c7fa263dcca55)
+            string(REPLACE ":" ";" model "${model}")
+            list(GET model 1 hash)
+            list(GET model 0 model)
+            set(args --compile "${tank}" ${model} -o ${model}.h)
+            check(compile_cellsweep_${model})
+            file(READ "${OUT}/${model}.h" header)
+            string(REPLACE "\r\n" "\n" header "${header}")
+            string(SHA256 got "${header}")
+            if(NOT got STREQUAL hash)
+                message(SEND_ERROR "compile_cellsweep_${model}: ${model}.h is not 2.5.0's")
+            endif()
+        endforeach()
+        # Each checked where it compiled within its bounds.
+        set(count 2)
+        foreach(instance IN ITEMS tanksens:sensitivity tankflatsens:flatsensitivity)
+            string(REPLACE ":" ";" instance "${instance}")
+            list(GET instance 1 model)
+            list(GET instance 0 instance)
+            if(${model} AND CC_ID MATCHES "^(GNU|Clang|AppleClang)$")
+                seqcells(${instance} ${instance} "${instance}: 2 ${inexact}"
+                         "${instance}\\.gradient${within0}")
+            endif()
+        endforeach()
     endif()
 
 endif()

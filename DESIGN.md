@@ -15355,3 +15355,155 @@ external review of 2026-10-12), by the owner's tank:
   ternary chosen per cell, each clause's reads checked only at the places
   where it is taken; or the edges peeled, the nest over the interior and
   the boundary's cells written out.
+
+For 2.6.0, increment 5 of *Loops in generated code*, by the owner's tank:
+
+- **Reverse-mode grad through cell loops and long sums.** At 2.5.0
+  nothing loops under grad (*Definitions by cells as loops*, above):
+  `sensitivity`, grad by the tank's 4096 speeds, is written out whole,
+  4,655,164 bytes in 114,926 lines and 46 s, and `flatsensitivity`, its
+  misfit one sum of 4096, is refused after 37 s, "a sum or a product of
+  more than 1000 terms under grad, for now". The interpreter's reverse
+  mode (`Tape::Back`) sweeps its nodes in reverse, a sum passing its
+  adjoint to its second operand, then its first, a gather adding into an
+  exact 0, and equal nodes are one (C323); the compiler's sweep, written
+  out, is it bit for bit.
+
+  Decided:
+  - **Which grads loop**: a grad in reverse mode, by a point of several
+    cells or by several names, loops by 2.5.0's rule, past 1000 cells or
+    terms. A loop is one node of the compiler's tape, and the sweep emits
+    it again counting down, `for (int i1_ = 1023; i1_ >= 0; --i1_)`, its
+    body's nodes swept in reverse at each iteration. Forward mode is
+    unchanged: by a single value, or a derivative of a derivative, cells
+    are written out and a sum past 1000 terms is refused.
+  - **Adjoints**: an array, a local of the step, for each looped value
+    and point the sweep reaches, from 0.0; each reader's term scattered as
+    the reader is swept, `a = a + c`, at its place, affine in C or through
+    2.5.0's table. A cell's adjoint sums in the order the interpreter
+    sweeps its readers, so that the step and the interpreter agree within
+    0: Python's doubles in that order are the interpreter's in each of
+    push33's 1320 cells.
+  - **What every cell or term shares**, a node reading no place, as
+    `v[1]*v[2]` in each cell of `lift`, and an inner sum hoisted before
+    its loop, the interpreter records once and sweeps once: its adjoint
+    sums over the iterations and it is swept in the last, inside the loop,
+    `if (k1_ == 0)`. So all 12 of pinch's gradients are the interpreter's.
+  - **Values computed again**: nothing is stored on the forward pass for
+    the sweep, which computes its body's values again, the same operations
+    in the same order, so the same doubles. A looped sum nobody reads, a
+    misfit whose grad alone is read, has no forward loop.
+  - **The split**: a carried adjoint array is stored after every part that
+    adds into it, where 2.5.0 stores a temporary after the part declaring
+    it, so that a later part would read it stale.
+  - **Kinks, a departure accepted**: the loop is one body for every cell
+    and cannot merge what C323 merges. At kinks' clamp, `y[max(i - 1,
+    1)]/3` is y[1]/3 in cells 1 and 2, one node, which the interpreter
+    sweeps as (-(g_2 + g_1))/3, where the loop adds (-g_2)/3 and
+    (-g_1)/3: an ulp, 5.6e-17 at kinked's g[1]. A factor that is a power
+    of two is exact either way, and the tank's step scales a read of its
+    own cell, `2*u[i, j]`, or a sum of reads, so that no two of its nodes
+    are one.
+  - **A fused multiply-add**: as before (C97).
+  - **Refusals** name what was written, as 2.5.0's. What stays refused
+    under grad, past 1000 terms: by a single value, forward mode, "a sum
+    or a product of more than 1000 terms under grad by t, a single value,
+    for now"; "... under a derivative of a derivative, for now"; a grad in
+    the loop's body, "... whose term reads a derivative, for now"; where
+    the loop gives way, its words outside a grad, "... whose term reads k
+    in an exponent, for now" and the rest; "... whose terms are 2x1
+    matrices, for now"; and "the maximum has more than 1000 terms". So
+    `compile_cellloops_refused`'s a, `grad_(t = x_n) sum_(k=1)^1001 t/k`,
+    moves to the first: the implementation updates that expected output
+    and cellloops.ink's comment on it, and the comment that sensitivity
+    stays unrolled; pull stays written out, by a single value.
+
+  Rejected:
+  - **Values stored on the forward pass**, a tape of the body's
+    intermediates for the sweep: an array for each, on a stack that holds
+    three of 4096 doubles already, a forward pass growing with its grad,
+    and the same doubles, which computing them again gives for the cost of
+    the arithmetic.
+  - **The adjoints in a struct** rather than on the stack: speculative, as
+    2.5.0's arrays, three of 32 KB at 64x64; the split carries what
+    crosses a part in its struct of values already.
+  - **Loops in forward mode**: a part beside each array, a second body;
+    the tank's grads are by 4096 cells.
+  - **A cell's readers in its own body summed before the scatter**:
+    `2*u[i, j]`'s and `4*u[i, j]`'s terms added as one part 327 to 365 of
+    push33's 1320 cells from the interpreter's at each step.
+  - **What every cell shares swept at each iteration**: parts all 12 of
+    pinch's gradients at five steps of six.
+  - **Merging as C323 does**: it merges by values the step alone knows.
+  - **Adjoints from -0.0**, addition's identity, as a sum's: a cell no path
+    reaches would read -0.0 where the interpreter's exact 0 reads 0.
+
+  Cost, in lines of `compile.hpp`: first a cleanup in a commit of its own,
+  every header byte for byte, 2.5.0's `Again`, `Now`, `Valued` and `Seat`
+  merged, about 25 fewer. Then the sweep, about 490: a loop as one node of
+  the tape, its body's nodes, places and what it hoists, 70; the sweep
+  emitted again counting down, nests and sums, its body's values computed
+  again, 110; adjoint arrays from 0.0, each reader's term scattered at its
+  place, affine or through a table, 80; what every cell or term shares,
+  summed and swept under `if (k1_ == 0)`, 50; cells and sums written out
+  within a looped sweep, their adjoints into arrays, 45; placed operands
+  and tables of doubles in the sweep's terms, 30; the refusals' words, 30;
+  the split's stores, 25; the rule, reverse mode alone, 20; no forward
+  loop for a sum nobody reads, 20; float, 10. 22,435 lines at 9f6effe, by
+  `wc -l include/inkamath/*.hpp src/*`. Past 735 the implementation stops
+  and reports.
+
+  Targets, `--compile benchmarks/wave2d_64x64.ink <model> -o <model>.h`,
+  a Release build, GCC 13: `sensitivity` under 10,000 bytes, 200 lines
+  and 1 s; `flatsensitivity` under 50,000 bytes, its two tables of 4096
+  31 KB of it, and 1 s; `forward`, `nested` and `flattened` byte for byte
+  as at 2.5.0, 4,376, 4,686 and 36,389 bytes. At 33x40, `sense33` and
+  `push33` each under 10,000 bytes, sense33 holding three arrays of
+  [33][40], the step's cells, their adjoint and c's, none added to the
+  forward pass.
+
+  Specified in `test/compile/cellsweep.ink`, its numbers by Python's
+  fractions, and by its doubles and floats in the interpreter's order or
+  the step's, none recorded: `pinch`, what every term and cell shares, at
+  Xz's 1001 distinct values; `kinks`, the clamp's ulp; `rods`, a rod's
+  clamps by its field and its conductivity; `guarding`, 1000 cells of h
+  written out so that its step splits and z's adjoint crosses parts;
+  `sense33` and `push33`; the owner's tank; and six refusals. cli.cmake's
+  parts: `spec_cellsweep` compiles the small models, strict, rods and
+  sense33 in float, and holds their sweeps' loops counting down, `if
+  (k1_ == 0)`, the scatter through the tables, no table and no forward
+  loop added, sense33's and push33's three arrays and the headers' sizes,
+  and the refusals' words; `spec_cellsweep_checks` checks pinchx and
+  kinked for 6 steps, within 0 and within kinked's 5.6e-17, and sensu,
+  pushu, sensed and pushed for 4, within 0; `spec_cellsweep_rods` rod and
+  rodz for 6; `spec_cellsweep_guard` guards for 6, in double, its guards.c
+  holding `_step1_(`, and in float, 1.7 units by Python's floats; and
+  `spec_cellsweep_tank` the owner's tank to the targets, sensitivity and
+  flatsensitivity held to 10 s in an optimised build, the three others by
+  their SHA-256 at 2.5.0, and tanksens and tankflatsens checked for 2
+  steps. Each fails today, by a refusal or a target missed.
+  `compile_cellsweep_values`, in part 8, holds 26 of the interpreter's
+  values to Python's, kinked's g_n[1] the interpreter's own, and passes
+  now.
+
+  Time under the sanitizers, a Release build's scaled by 15 where not
+  measured. Measured in Release: each instance's interpreter, 0.06 to 0.13
+  s for 6 steps, 64x64 included; h's 1000 cells written out under grad
+  alone, 1.7 s to compile and 0.9 s for its C; 2.5.0's checks at 64x64,
+  0.4 to 0.8 s to write. Estimated, once built: `spec_cellsweep` 25 s,
+  seven compiles of about 2; `_checks` 45, six checks; `_rods` 15;
+  `_guard` 80, two compiles of h written out 60 of it; `_tank` 90, its
+  five compiles 40 and two checks at 64x64 50. Each under 170. When built,
+  the parts join `cli.cmake`'s regular ones, and docs/compile.md's row on
+  loops names reverse mode, its *Refused* list the words above.
+
+  Found specifying it, for a ruling: **C323 merges more than a clamp**,
+  so that within 0 holds only where the interpreter merged no two nodes,
+  and kinks' departure is wider than its clamp. A stencil whose factor is
+  written on each term, `y[i - 1]/3 + y[i]/3 + y[i + 1]/3`, periodic or
+  clamped, divides each cell once for its three readers: at distinct
+  values, a loop's adjoint parts from the interpreter's in 447 of 1024
+  cells. And a product of one node by an input's value merges wherever
+  the values repeat: pinch at ninths, `x[i]*(v[1]*v[2])` one node for all
+  cells of one x, parts g[1] by 48 ulps; a regression, `w[1]*x[k] + w[2]`
+  at features of five values, parts both. pinch's Xz is distinct for this.
