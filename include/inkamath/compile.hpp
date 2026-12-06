@@ -2075,35 +2075,26 @@ private:
         return names;
     }
     std::size_t Count(std::size_t l) const { return static_cast<std::size_t>(loops_[l].count); }
-    std::size_t Combinations(unsigned loops) const {
-        std::size_t n = 1;
-        for (std::size_t l = 0; l < loops_.size(); ++l)
-            if (loops >> l & 1) n *= Count(l);
-        return n;
-    }
-    // Where at_ is, the combination of 'loops' reached, and at_ set to the k-th.
-    std::size_t Combination(unsigned loops) const {
+    // A placement's value where at_ is, the outermost loop slowest.
+    const Value& At(const Placement& placed) const {
         std::size_t k = 0;
         for (std::size_t l = 0; l < loops_.size(); ++l)
-            if (loops >> l & 1) k = k * Count(l) + at_[l];
-        return k;
+            if (placed.loops >> l & 1) k = k * Count(l) + at_[l];
+        return placed.values[k];
     }
-    void Seat(unsigned loops, std::size_t k) {
-        at_.resize(loops_.size());
+    // at_ at the next combination of 'loops', false past the last.
+    bool Next(unsigned loops) {
         for (std::size_t l = loops_.size(); l-- > 0;)
-            if (loops >> l & 1) {
-                at_[l] = k % Count(l);
-                k /= Count(l);
-            }
+            if (loops >> l & 1 && (at_[l] = (at_[l] + 1) % Count(l)) != 0) return true;
+        return false;
     }
     // A value compiled again where its loops are bound, placed at theirs.
     std::optional<Value> Valued(const Code& code) const {
         const Placement* placed = bound_ ? PlacedOf(code) : nullptr;
-        if (!placed || (placed->loops & ~bound_)) return code.constant;
-        return placed->values[Combination(placed->loops)];
+        return placed && !(placed->loops & ~bound_) ? At(*placed) : code.constant;
     }
     Code Now(const Code& code) const {
-        const std::optional<Value> value = bound_ ? Valued(code) : std::nullopt;
+        const std::optional<Value> value = Valued(code);
         return value && !code.constant ? Literal(*value) : code;
     }
     std::optional<Code> Again(const PExpression<Value>& expression, unsigned loops) try {
@@ -2113,18 +2104,15 @@ private:
         const Setting<unsigned>                     bound(bound_, loops);
         const auto                                  places = places_;
         const Setting<std::map<std::string, Value>> kept(places_, places_);
-        for (std::size_t k = 0; k < Combinations(loops); ++k) {
-            Seat(loops, k);
+        at_.assign(loops_.size(), 0);
+        do {
             places_ = places;
             for (auto& [name, value] : places_)
-                if (!value.Size().rows)
-                    if (const Placement& p = placements_[value.Size().cols - 1];
-                        !(p.loops & ~loops))
-                        value = p.values[Combination(p.loops)];
+                if (!value.Size().rows) value = Valued(Pin(value.Size().cols - 1)).value_or(value);
             const Code code = Emit(expression);
             if (!code.constant || !code.Scalar() || !Still(code)) return std::nullopt;
             values.push_back(*code.constant);
-        }
+        } while (Next(loops));
         return Pin(Pinned(loops, std::move(values)));
     } catch (const Unlooped&) {  // a place it reads stays a loop's here
         return std::nullopt;
@@ -5716,15 +5704,14 @@ private:
                     const std::vector<const Placement*>& placed, unsigned loops,
                     const std::string& nan, Take take) {
         std::vector<std::size_t> taken;
-        for (std::size_t k = 0; k < Combinations(loops); ++k) {
-            Seat(loops, k);
+        at_.assign(loops_.size(), 0);
+        do {
             for (std::size_t d = 0; d < at.size(); ++d)
-                if (placed[d])
-                    at[d] = Whole(Literal(placed[d]->values[Combination(placed[d]->loops)]));
+                if (placed[d]) at[d] = Whole(Literal(At(*placed[d])));
             const Value one = take();
             if (one.Size().count() != 1) throw Unlooped("term reads a row of " + Spelled(read), 0);
             taken.push_back(static_cast<std::size_t>(one.data()[0].Inexact().real()));
-        }
+        } while (Next(loops));
         if (matrix.constant) {
             std::vector<Value> values;
             for (const std::size_t c : taken) values.emplace_back(matrix.constant->data()[c]);
