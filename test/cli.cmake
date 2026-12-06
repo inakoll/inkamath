@@ -4382,15 +4382,20 @@ use cellsweep
         set(exit 1)
         check(compile_cellsweep_refused)
         # Past 1000 terms, a product and a term whose part only a guard
-        # gives give way under grad, each in words of its own.
+        # gives give way under grad, each in words of its own; and a limit
+        # turns a grad by two single values to forward mode, by neither
+        # called a single value.
         file(WRITE "${OUT}/sweepgaveway.ink"
              "c(x) | x > 0 = x\nc(x) = 0\n"
-             "gaveway(y_n[i<=1100]) = {\n"
+             "r(x)_0 = 0\nr(x)_k = r(x)_(k-1)/2 + sum_(j=1)^1001 x[j]/j\n"
+             "gaveway(y_n[i<=1100], x_n) = {\n"
              "    p_n = grad_(w = y_n) prod_(k=1)^1001 (1 + w[k]/1000)\n"
-             "    q_n = grad_(w = y_n) sum_(k=1)^1001 c(w[k])*k\n}\n")
+             "    q_n = grad_(w = y_n) sum_(k=1)^1001 c(w[k])*k\n"
+             "    s_n = grad_(a = x_n, b = x_n) lim r(a*y_n + b)\n}\n")
         set(args --compile sweepgaveway.ink gaveway)
         string(CONCAT stdout "cannot compile p: a sum or a product of more than 1000 terms whose terms are multiplied under grad, for now\n"
-                      "cannot compile q: a sum or a product of more than 1000 terms whose term reads a guard under grad, for now\n")
+                      "cannot compile q: a sum or a product of more than 1000 terms whose term reads a guard under grad, for now\n"
+                      "cannot compile s: a sum or a product of more than 1000 terms under grad by a or b, for now\n")
         set(exit 1)
         check(compile_cellsweep_gaveway)
     endif()

@@ -6026,7 +6026,7 @@ private:
         std::vector<Code>               parts;
         std::vector<bool>               any(names.size());
         const Setting<Tape*>            taping(tape_, tape);
-        const Setting<bool>             single(single_, std::ranges::all_of(points, &Code::Scalar));
+        const Setting<bool>             single(single_, points.size() == 1 && points[0].Scalar());
         const Frame                     frame = frame_;  // each pass binds its own
         if (tape) ++tapes_;
         std::string with;
@@ -8882,7 +8882,7 @@ private:
     std::vector<Value>                 placing_ = std::vector<Value>(3, Value(Number(1)));
     std::set<const Expression<Value>*> looping_;
     std::map<std::string, unsigned>    moving_;          // a body's temporaries' loops, by name
-    bool                               single_ = false;  // the grad compiled is by single values
+    bool                               single_ = false;  // the grad compiled is by a single value
     std::vector<std::pair<std::string, std::string>> tables_;
     std::map<std::string, Accumulator>       totals_;             // by key
     Code        code_;
