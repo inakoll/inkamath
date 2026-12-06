@@ -15388,7 +15388,11 @@ For 2.6.0, increment 5 of *Loops in generated code*, by the owner's tank:
     `v[1]*v[2]` in each cell of `lift`, and an inner sum hoisted before
     its loop, the interpreter records once and sweeps once: its adjoint
     sums over the iterations and it is swept in the last, inside the loop,
-    `if (k1_ == 0)`. So all 12 of pinch's gradients are the interpreter's.
+    `if (k1_ == 0)`, at its place among the body's nodes. So all 12 of
+    pinch's gradients are the interpreter's, and pinned's g[3], where a
+    product the body makes before the shared sum adds to the same adjoint
+    after the sum's sweep: swept after the loop, g[3] parts at two steps
+    of six.
   - **Values computed again**: nothing is stored on the forward pass for
     the sweep, which computes its body's values again, the same operations
     in the same order, so the same doubles. A looped sum nobody reads, a
@@ -15465,19 +15469,20 @@ For 2.6.0, increment 5 of *Loops in generated code*, by the owner's tank:
   Specified in `test/compile/cellsweep.ink`, its numbers by Python's
   fractions, and by its doubles and floats in the interpreter's order or
   the step's, none recorded: `pinch`, what every term and cell shares, at
-  Xz's 1001 distinct values; `kinks`, the clamp's ulp; `rods`, a rod's
-  clamps by its field and its conductivity; `guarding`, 1000 cells of h
-  written out so that its step splits and z's adjoint crosses parts;
-  `sense33` and `push33`; the owner's tank; and six refusals. cli.cmake's
-  parts: `spec_cellsweep` compiles the small models, strict, rods and
-  sense33 in float, and holds their sweeps' loops counting down, `if
-  (k1_ == 0)`, the scatter through the tables, no table and no forward
-  loop added, sense33's and push33's three arrays and the headers' sizes,
-  and the refusals' words; `spec_cellsweep_checks` checks pinchx and
-  kinked for 6 steps, within 0 and within kinked's 5.6e-17, and sensu,
-  pushu, sensed and pushed for 4, within 0; `spec_cellsweep_rods` rod and
-  rodz for 6; `spec_cellsweep_guard` guards for 6, in double, its guards.c
-  holding `_step1_(`, and in float, 1.7 units by Python's floats; and
+  Xz's 1001 distinct values, and `pinned`, where it is swept in the body;
+  `kinks`, the clamp's ulp; `rods`, a rod's clamps by its field and its
+  conductivity; `guarding`, 1000 cells of h written out so that its step
+  splits and z's adjoint crosses parts; `sense33` and `push33`; the
+  owner's tank; and six refusals. cli.cmake's parts: `spec_cellsweep`
+  compiles the small models, strict, rods and sense33 in float, and holds
+  their sweeps' loops counting down, `if (k1_ == 0)`, the scatter through
+  the tables, no table and no forward loop added, sense33's and push33's
+  three arrays and the headers' sizes, and the refusals' words;
+  `spec_cellsweep_checks` checks pinchx, pinnedx and kinked for 6 steps,
+  within 0 and within kinked's 5.6e-17, and sensu, pushu, sensed and
+  pushed for 4, within 0; `spec_cellsweep_rods` rod and rodz for 6;
+  `spec_cellsweep_guard` guards for 6, in double, its guards.c holding
+  `_step1_(`, and in float, 1.7 units by Python's floats; and
   `spec_cellsweep_tank` the owner's tank to the targets, sensitivity and
   flatsensitivity held to 10 s in an optimised build, the three others by
   their SHA-256 at 2.5.0, and tanksens and tankflatsens checked for 2

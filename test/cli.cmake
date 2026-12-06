@@ -4366,10 +4366,11 @@ use cellsweep
     endif()
     set(story "${sweep}")
     if(PART STREQUAL "spec_cellsweep_checks" AND CC_ID MATCHES "^(GNU|Clang|AppleClang)$")
-        # What every term or cell shares swept once, within 0; and kinks'
-        # ulp at the clamp, the departure accepted.
+        # What every term or cell shares swept once, at its place, within 0;
+        # and kinks' ulp at the clamp, the departure accepted.
         set(count 6)
         seqcells(pinchx pinchx "pinchx: 6 ${inexact}" "pinchx\\.g${within0}")
+        seqcells(pinnedx pinnedx "pinnedx: 6 ${inexact}" "pinnedx\\.g${within0}")
         seqcells(kinked kinked "kinked: 6 ${inexact}" "kinked\\.g: within 5\\.6e-17${about}")
         set(count 4)
         foreach(instance IN ITEMS sensu pushu)

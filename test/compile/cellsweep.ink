@@ -35,6 +35,19 @@ pinch(w = w12, x_n[i<=1001]) = {
 pinched = pinch(x_n = X(n))
 pinchx = pinch(x_n = Xz(n))
 
+# 'pinned': what every term shares is swept at its own place in the last
+# iteration's body, not after it. v[3]*x_n[k] is made before the inner sum,
+# so that the interpreter sweeps the first term's product after the sum,
+# and adds it to g[3] last. Swept after the loop, the sum's part added
+# last, g[3] parts at steps 0 and 2:
+#
+#     pinnedx: 6 steps from 0, against exact values until 0 and inexact ones from there
+#     pinnedx.g: within 0
+pinned(w = w12, x_n[i<=1001]) = {
+    g_n = grad_(v = w) sum_(k=1)^1001 (v[3]*x_n[k] - sum_(j=1)^12 v[j]/12)^2/2
+}
+pinnedx = pinned(x_n = Xz(n))
+
 # 'kinks', the departure accepted: at the clamp, damp's cells 1 and 2 both
 # divide y[1] by 3, which the interpreter records once (C323) and sweeps
 # once, (-(g_2 + g_1))/3, where the loop, one body for every cell, adds
