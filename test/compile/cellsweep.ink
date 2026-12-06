@@ -38,9 +38,9 @@ pinchx = pinch(x_n = Xz(n))
 # 'kinks', the departure accepted: at the clamp, damp's cells 1 and 2 both
 # divide y[1] by 3, which the interpreter records once (C323) and sweeps
 # once, (-(g_2 + g_1))/3, where the loop, one body for every cell, adds
-# (-g_2)/3 and (-g_1)/3. At Z the step's g_n[1] is an ulp from the
-# interpreter's at n = 1, 4 and 5, 2.8e-17, 5.6e-17 and 2.8e-17, and every
-# other cell within 0:
+# (-g_2)/3 and (-g_1)/3. At Z the step's g_n[1] parts from the
+# interpreter's at n = 1, 4 and 5 by 2.8e-17, 5.6e-17 and 2.8e-17, an ulp
+# of the terms it sums, four of g_1[1]'s own, and every other cell within 0:
 #
 #     kinked: 6 steps from 0, against exact values until 0 and inexact ones from there
 #     kinked.g: within 5.6e-17
