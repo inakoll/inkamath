@@ -3,6 +3,26 @@
 What changed for someone using inkamath, release by release. The reasons, and
 every defect by its number, are in [`DESIGN.md`](DESIGN.md).
 
+## 2.6.0 — 2026-12-06
+
+### Added
+
+- **Reverse-mode grad through loops**: under a grad by a point of several
+  cells or by several names, a definition by cells and a sum of more than
+  1000 terms loop as outside one, and the sweep runs each loop again
+  counting down, adding each adjoint into an array in the order the
+  interpreter sweeps it. The 64x64 wave tank's grad by its 4096 speeds
+  compiles in 0.07 s to 6 KB, where it took 38 s to 4.6 MB, and with its
+  misfit in one sum of 4096 terms, refused before, in 0.3 s to 38 KB.
+  Where the interpreter merges equal nodes, the step may part from it by
+  rounding. Under grad by a single value, or a derivative of a derivative,
+  a sum past 1000 terms is still refused, saying so.
+
+### Fixed
+
+1 defect, C449: a limit whose base clause is written by its cells keeps its
+shape when compiled, where it was refused.
+
 ## 2.5.0 — 2026-11-13
 
 ### Added
