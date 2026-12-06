@@ -15084,7 +15084,11 @@ Decided:
   blurred 1.1e-16, an ulp, in 1255 of its 6144 cells; and by value, as
   pinch's `x[i]*(v[1]*v[2])`, one node for every cell of one x where the
   inputs repeat, pinch9 at ninths 1.7e-13, 48 ulps of g[1]. Distinct
-  data merges nothing: the other instances are held within 0. A factor
+  data merges nothing by value: the other instances are held within 0.
+  By what nodes are, ordinary models merge on distinct data too: the
+  same expression read by two sums, as `w[k]^2` in a misfit and a
+  penalty, 2.3e-13, and negated shifted reads in difference stencils,
+  `-y[i + 3]` in cells i and i + 3, 1.4e-17. A factor
   that is a power of two is exact either way, and the tank's step
   scales a read of its own cell, `2*u[i, j]`, or a sum of reads, so that
   no two of its nodes are one. Written-out sweeps, at 1000 or fewer,
