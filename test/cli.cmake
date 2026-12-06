@@ -4389,7 +4389,8 @@ use cellsweep
     endif()
     # The split: z's adjoint added to in several parts and read in a later
     # one, so that an addition a part does not carry on is lost; in float,
-    # Python's floats in the step's order 1.7 units at most.
+    # Python's floats in the step's order 1.7 units, where adjoints summed
+    # in double give 1.1.
     if(PART STREQUAL "spec_cellsweep_guard" AND CC_ID MATCHES "^(GNU|Clang|AppleClang)$")
         set(count 6)
         file(REMOVE "${OUT}/guards.c")
@@ -4399,7 +4400,7 @@ use cellsweep
         endif()
         set(float --float)
         seqcells(guards guardsf "guards: 6 steps from 0 in float, against exact values until 0 and inexact ones from there"
-                 "guards\\.g: within [0-9.e+-]+, [0-9](\\.[0-9])? units of a float${about}")
+                 "guards\\.g: within [0-9.e+-]+, 1\\.7 units of a float${about}")
     endif()
     if(PART STREQUAL "spec_cellsweep_tank")
         # The owner's tank at 64x64: sensitivity was 4,655,164 bytes in
