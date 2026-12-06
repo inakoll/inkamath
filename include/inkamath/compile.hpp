@@ -2735,6 +2735,7 @@ private:
     Code Record(Kind kind, Extent extent, std::size_t a, std::optional<Code> value = {},
                 std::size_t b = 0, std::size_t at = 0, std::vector<Origin> from = {},
                 const std::string& place = "") {
+        if (const Placement* placed = value ? PlacedOf(*value) : nullptr) value = Operand(*placed);
         if (value && !value->constant) value = Shared(*value);
         std::string key = std::to_string(static_cast<int>(kind)) + ' ' + extent.toString() + ' ' +
                           std::to_string(a) + ' ' + std::to_string(b) + ' ' + std::to_string(at);

@@ -4345,6 +4345,15 @@ use cellsweep
             like(compile_cellsweep_float float/sense33.h "float t#_[33][40]")
         endif()
 
+        # A placed operand in a node's value, the sweep's term written as the
+        # loop's value is, where its mark reached the header.
+        file(WRITE "${OUT}/sweepplaced.ink"
+             "placed(y_n[i<=1100]) = {\n    d_n = grad_(w = y_n) sum_(k=1)^1001 (k*w[1] + w[k]/k)\n}\n")
+        set(args --compile sweepplaced.ink placed -o placed.h)
+        check(compile_cellsweep_placed)
+        strict(compile_cellsweep_placed placed.h)
+        like(compile_cellsweep_placed placed.h "t#_[0][0] = t#_[0][0] + 1.0 * (double)(k1_ + 1);"
+             "t#_[k1_][0] = t#_[k1_][0] + 1.0 / (double)(k1_ + 1);")
         # What stays refused under grad, in words naming what was written.
         file(WRITE "${OUT}/cellsweep_refused.ink"
              "refused(x_n, y_n[i<=1100]) = {\n"
