@@ -2249,20 +2249,21 @@ private:
         return loops;
     }
     // Under reverse mode, a loop is one node of the tape, whose adjoint the
-    // sweep passes at each iteration to its body's last, 'root', at 'place'.
-    std::optional<Code> Taped(const Code& root, Extent extent, std::size_t start, unsigned own,
-                              std::vector<std::pair<std::string, int>> vars,
-                              const std::vector<Temporary>* body, const std::string& place) {
-        if (!tape_ || root.part.empty()) return std::nullopt;
+    // sweep passes at each iteration to its body's last, 'root', at 'place';
+    // 'value', the loop's, takes that node as its part.
+    Code Taped(Code value, const Code& root, std::size_t start, unsigned own,
+               std::vector<std::pair<std::string, int>> vars, const std::vector<Temporary>* body,
+               const std::string& place) {
+        if (!tape_ || root.part.empty()) return value;
         if (root.moves || !root.part[0].node) throw Unlooped("term reads a guard under grad", 0);
-        const Code node = Record(Kind::Mark, extent, root.part[0].node, {}, 0, start);
-        Node&      x    = tape_->nodes[node.node - 1];
+        value.part = {Record(Kind::Mark, value.size, root.part[0].node, {}, 0, start)};
+        Node& x    = tape_->nodes[value.part[0].node - 1];
         x.loops &= ~own;
         x.own   = own;
         x.place = place;
         x.body  = body;
         x.vars  = std::move(vars);
-        return node;
+        return value;
     }
     // What a body's statement reads, which its key holds, so that Routed sees it.
     static std::string Bodied(const std::vector<Temporary>& body, const std::string& text) {
@@ -2364,9 +2365,7 @@ private:
                 return lines;
             });
         if (MayNan(code.cells[0].text)) nan_temporaries_.insert(name);
-        Code array = Array(name, size);
-        if (const Part node = Taped(code, size, start, own, loops, body, at)) array.part = {*node};
-        return array;
+        return Taped(Array(name, size), code, start, own, loops, body, at);
     }
 
     // A sum or a product as one loop from -0.0 or 1.0, addition's and
@@ -2441,10 +2440,7 @@ private:
                 return lines;
             });
         if (MayNan(cell.text)) nan_temporaries_.insert(name);
-        Code looped = Of(Atom(name));
-        if (const Part node = Taped(term, {}, start, 1u << loop, {{var, count}}, body, ""))
-            looped.part = {*node};
-        return looped;
+        return Taped(Of(Atom(name)), term, start, 1u << loop, {{var, count}}, body, "");
     }
 
     // The terms writing out the sums with constant bounds in a sum's body
