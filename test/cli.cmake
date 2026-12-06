@@ -4384,10 +4384,10 @@ use cellsweep
         # Past 1000 terms, a product and a term whose part only a guard
         # gives give way under grad, each in words of its own.
         file(WRITE "${OUT}/sweepgaveway.ink"
-             "c(y)[i<=1100] | y[i] > 0 = y[i]\nc(y)[i<=1100] = 0\n"
+             "c(x) | x > 0 = x\nc(x) = 0\n"
              "gaveway(y_n[i<=1100]) = {\n"
              "    p_n = grad_(w = y_n) prod_(k=1)^1001 (1 + w[k]/1000)\n"
-             "    q_n = grad_(w = y_n) sum_(k=1)^1001 c(w)[k]*k\n}\n")
+             "    q_n = grad_(w = y_n) sum_(k=1)^1001 c(w[k])*k\n}\n")
         set(args --compile sweepgaveway.ink gaveway)
         string(CONCAT stdout "cannot compile p: a sum or a product of more than 1000 terms whose terms are multiplied under grad, for now\n"
                       "cannot compile q: a sum or a product of more than 1000 terms whose term reads a guard under grad, for now\n")
