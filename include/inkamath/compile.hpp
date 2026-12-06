@@ -338,12 +338,21 @@ private:
     // Derivative's, a node's value the code the sweep reads.
     enum class Kind { Seed, Sum, Negative, Left, Right, Quotient, Cells, Mark, Gather, Place };
     using Origin = std::pair<std::size_t, std::size_t>;  // a node's cell, from 0; node 0 for none
+    struct Temporary;
     struct Node {
         Kind                kind;
         Extent              extent;
         std::size_t         a, b, at;
         std::optional<Code> value;
         std::vector<Origin> from;
+        // DESIGN.md, the sweep through loops: the loops it moves with, by
+        // their places in loops_; a gather's place in C, its cell's text; a
+        // loop's, a mark with a body, its own loops and their indices, 'at'
+        // its body's first node and 'a' its last.
+        unsigned                                 loops = 0, own = 0;
+        std::string                              place = {};
+        const std::vector<Temporary>*            body  = nullptr;
+        std::vector<std::pair<std::string, int>> vars  = {};
     };
     struct Tape {
         std::vector<Node>                  nodes;
@@ -351,10 +360,12 @@ private:
     };
 
     // A value a step computes once, before the sequence that reads it: its
-    // name, what it computes, and the lines that declare it.
+    // name, what it computes, and the lines that declare it; or a statement,
+    // named ' ', and the arrays it adds into.
     struct Temporary {
         std::string              name, value;
         std::vector<std::string> lines;
+        std::set<std::string>    writes = {};
     };
 
     // A value that reads parameters, computed where they are set rather than
@@ -2201,13 +2212,14 @@ private:
 
     // A loop of a nest being compiled: its index in C, from 0, as the user
     // wrote it, how many values it takes, where its body declares, where the
-    // nest is declared, and the nest's depth.
+    // nest is declared, the nest's depth, and its first node on the tape.
     struct Loop {
         std::string             var, name;
         int                     count;
         std::vector<Temporary>* body;
         std::vector<Temporary>* outer;
         int                     depth;
+        std::size_t             start = 0;
     };
     int Depth() const { return loops_.empty() ? 1 : loops_.back().depth + 1; }
     // Declared in a nest's body, the body of the innermost loop it reads by
@@ -2221,6 +2233,36 @@ private:
                                     [&](const Temporary& t) { return Writes(value, t.name); }))
                 return loop->body;
         return loops_.front().outer;
+    }
+    // The loops a text moves with, by their indices or what their bodies declare.
+    unsigned Varying(const std::string& text) {
+        unsigned loops = 0;
+        for (std::size_t l = 0; l < loops_.size(); ++l) {
+            if (Writes(text, loops_[l].var)) loops |= 1u << l;
+            for (const Temporary& t : *loops_[l].body)
+                if (Writes(text, t.name)) {
+                    const auto [known, fresh] = moving_.try_emplace(t.name);
+                    if (fresh) known->second = Varying(Joined(t.lines));
+                    loops |= known->second;
+                }
+        }
+        return loops;
+    }
+    // Under reverse mode, a loop is one node of the tape, whose adjoint the
+    // sweep passes at each iteration to its body's last, 'root', at 'place'.
+    std::optional<Code> Taped(const Code& root, Extent extent, std::size_t start, unsigned own,
+                              std::vector<std::pair<std::string, int>> vars,
+                              const std::vector<Temporary>* body, const std::string& place) {
+        if (!tape_ || root.part.empty()) return std::nullopt;
+        if (root.moves || !root.part[0].node) throw Unlooped("term reads a guard under grad", 0);
+        const Code node = Record(Kind::Mark, extent, root.part[0].node, {}, 0, start);
+        Node&      x    = tape_->nodes[node.node - 1];
+        x.loops &= ~own;
+        x.own   = own;
+        x.place = place;
+        x.body  = body;
+        x.vars  = std::move(vars);
+        return node;
     }
     // What a body's statement reads, which its key holds, so that Routed sees it.
     static std::string Bodied(const std::vector<Temporary>& body, const std::string& text) {
@@ -2271,7 +2313,7 @@ private:
                });
     }
     bool Loopable() const {
-        return !depth_ && !limit_ && temporaries_ && !bound_ && loops_.size() < 28;
+        return (!depth_ || tape_) && !limit_ && temporaries_ && !bound_ && loops_.size() < 28;
     }
 
     // A value of more than 1000 cells as one loop nest over its places, its
@@ -2284,6 +2326,8 @@ private:
         std::vector<std::pair<std::string, int>> loops;
         std::string                              at;
         const std::size_t                        counts[] = {size.slices, size.rows, size.cols};
+        const std::size_t                        start    = tape_ ? tape_->nodes.size() + 1 : 0;
+        unsigned                                 own      = 0;
         Code                                     code;
         {
             const Setting<std::vector<Loop>> pop(loops_, loops_);
@@ -2294,10 +2338,11 @@ private:
                     std::vector<Value> values;
                     for (int v = 1; v <= static_cast<int>(counts[d]); ++v)
                         values.emplace_back(Number(v));
+                    own |= 1u << loops_.size();
                     places[d] =
                         Value(Extent{0, Pinned(1u << loops_.size(), std::move(values)) + 1});
                     loops_.push_back({var, var.substr(0, 1), static_cast<int>(counts[d]), body,
-                                      temporaries_, depth});
+                                      temporaries_, depth, start});
                     loops.emplace_back(var, static_cast<int>(counts[d]));
                 }
                 if (d || size.slices) at += "[" + var + "]";
@@ -2319,7 +2364,9 @@ private:
                 return lines;
             });
         if (MayNan(code.cells[0].text)) nan_temporaries_.insert(name);
-        return Array(name, size);
+        Code array = Array(name, size);
+        if (const Part node = Taped(code, size, start, own, loops, body, at)) array.part = {*node};
+        return array;
     }
 
     // A sum or a product as one loop from -0.0 or 1.0, addition's and
@@ -2334,11 +2381,12 @@ private:
         for (int k = first; k <= last; ++k) values.emplace_back(Number(k));
         const std::size_t id   = Pinned(1u << loop, std::move(values));
         auto* const       body = &lists_.emplace_back();
-        const std::string var  = "k" + std::to_string(Depth()) + "_";
+        const std::string var   = "k" + std::to_string(Depth()) + "_";
+        const std::size_t start = tape_ ? tape_->nodes.size() + 1 : 0;
         Code              term;
         {
             const Setting<std::vector<Loop>> pop(loops_, loops_);
-            loops_.push_back({var, series.Index(), count, body, temporaries_, Depth()});
+            loops_.push_back({var, series.Index(), count, body, temporaries_, Depth(), start});
             {
                 const Setting<std::set<const Expression<Value>*>> inner(looping_, counted);
                 const Setting<std::vector<Temporary>*>            into(temporaries_, body);
@@ -2373,6 +2421,8 @@ private:
                 throw Unlooped("terms are " + term.size.toString() +
                                    (term.size.slices ? " tensors" : " matrices"),
                                0);
+            if (series.Product() && !term.part.empty())
+                throw Unlooped("terms are multiplied under grad", 0);
             Unplaced(term, *body);
         }
         const Cell        cell = term.cells[0];
@@ -2391,7 +2441,10 @@ private:
                 return lines;
             });
         if (MayNan(cell.text)) nan_temporaries_.insert(name);
-        return Of(Atom(name));
+        Code looped = Of(Atom(name));
+        if (const Part node = Taped(term, {}, start, 1u << loop, {{var, count}}, body, ""))
+            looped.part = {*node};
+        return looped;
     }
 
     // The terms writing out the sums with constant bounds in a sum's body
@@ -2677,18 +2730,28 @@ private:
         return written(*a, *b);
     }
     // A node of the tape, the same for the same operation on the same nodes
-    // and values; a value, a temporary the sweep reads.
+    // and values; a value, a temporary the sweep reads. In a loop, one that
+    // moves with it is that loop's, and a read at a place each reader's own.
     Code Record(Kind kind, Extent extent, std::size_t a, std::optional<Code> value = {},
-                std::size_t b = 0, std::size_t at = 0, std::vector<Origin> from = {}) {
+                std::size_t b = 0, std::size_t at = 0, std::vector<Origin> from = {},
+                const std::string& place = "") {
         if (value && !value->constant) value = Shared(*value);
         std::string key = std::to_string(static_cast<int>(kind)) + ' ' + extent.toString() + ' ' +
                           std::to_string(a) + ' ' + std::to_string(b) + ' ' + std::to_string(at);
+        unsigned loops = Varying(place);
         for (const auto& [n, c] : from) key += ' ' + std::to_string(n) + ':' + std::to_string(c);
         if (value && value->constant) Value::key(*value->constant, key += '\x1d');
-        for (const Cell& c : value ? value->cells : std::vector<Cell>()) key += '\x1f' + c.text;
+        for (const Cell& c : value ? value->cells : std::vector<Cell>())
+            (key += '\x1f' + c.text, loops |= Varying(c.text));
+        for (const std::size_t n : {a, b}) loops |= n ? tape_->nodes[n - 1].loops : 0;
+        for (const auto& [n, c] : from) loops |= n ? tape_->nodes[n - 1].loops : 0;
+        for (std::size_t l = 0; l < loops_.size(); ++l)
+            if (loops >> l & 1) key += '\x1e' + std::to_string(loops_[l].start);
+        if (!place.empty()) key += '\x1e' + place + std::to_string(tape_->nodes.size());
         const auto [found, made] = tape_->made.try_emplace(key, tape_->nodes.size() + 1);
         if (made)
-            tape_->nodes.push_back({kind, extent, a, b, at, std::move(value), std::move(from)});
+            tape_->nodes.push_back(
+                {kind, extent, a, b, at, std::move(value), std::move(from), loops, 0, place});
         Code node;
         node.size = extent;
         node.node = found->second;
@@ -5742,7 +5805,14 @@ private:
                                  (array.transposed ? places[2] + places[1] : places[1] + places[2]);
         if (std::ranges::any_of(matrix.cells, [&](const Cell& c) { return nans_.count(c.text); }))
             nans_.insert(text);
-        return Of(nan.empty() ? Atom(text) : Cell("(" + nan + text + ")", primary));
+        const Code cell = Of(nan.empty() ? Atom(text) : Cell("(" + nan + text + ")", primary));
+        const Part part = PartOf(matrix);
+        if (!part) return cell;
+        if (!part->node) throw Unlooped("term reads " + Spelled(read) + " under grad", 0);
+        return Parted(cell,
+                      Record(Kind::Gather, {}, 0, {}, 0, 0, {{part->node, 0}},
+                             (size.slices ? places[0] : "") + places[1] + places[2]),
+                      {&matrix});
     }
     // What the user wrote of a sequence's term or a value, as a refusal names it.
     static std::string Spelled(const Expression<Value>& e) {
@@ -5960,6 +6030,7 @@ private:
         std::vector<Code>               parts;
         std::vector<bool>               any(names.size());
         const Setting<Tape*>            taping(tape_, tape);
+        const Setting<bool>             single(single_, std::ranges::all_of(points, &Code::Scalar));
         const Frame                     frame = frame_;  // each pass binds its own
         if (tape) ++tapes_;
         std::string with;
@@ -6260,9 +6331,71 @@ private:
                 Into(total.cells[k], Slice(g, b).cells[k]);
         return total;
     }
+    // DESIGN.md, the sweep through loops: a loop is swept again counting
+    // down, its body's values computed again and its nodes swept in reverse
+    // at each iteration. An adjoint that sums over iterations, or that a loop
+    // adds into, is held in a variable from 0.0, each reader's term scattered
+    // into it as the reader is swept, 'a = a + c', at its place: a loop's,
+    // what its body reads at a place, and what each iteration shares, swept
+    // in the last, 'if (k1_ == 0)', at its place among the body's nodes.
     std::vector<Code> Swept(std::size_t body, const std::vector<Code>& points) {
         const std::vector<Node>&             nodes = tape_->nodes;
-        std::vector<std::optional<Adjoints>> adjoint(nodes.size() + 1);
+        const std::size_t                    count = nodes.size();
+        std::vector<std::optional<Adjoints>> adjoint(count + 1);
+        // Each node's loop, the innermost; the loop at each iteration of
+        // which it is made, or 0; the run of shared nodes it is in; its variable.
+        std::vector<std::size_t> in(count + 1), home(count + 1), run(count + 1);
+        std::vector<std::string> held(count + 1);
+        std::vector<bool>        need(count + 1), reached(count + 1);
+        for (std::size_t n = 1; n <= count; ++n)
+            for (std::size_t m = nodes[n - 1].body ? nodes[n - 1].at : n; m < n; ++m)
+                if (!in[m]) in[m] = n;
+        std::map<std::size_t, std::size_t> runs;  // by loop, its run being made
+        for (std::size_t n = 1; n <= count; ++n) {
+            for (home[n] = in[n]; home[n] && !(nodes[n - 1].loops & nodes[home[n] - 1].own);)
+                home[n] = in[home[n]];
+            if (!in[n] || home[n] == in[n]) {
+                runs.erase(in[n]);
+                continue;
+            }
+            std::size_t& r = runs[in[n]];
+            if (!r || home[r] != home[n]) r = n;
+            run[n] = r;
+        }
+        // Read from another block than its own, or at a place, a node's adjoint is held.
+        using Block     = std::pair<std::size_t, std::size_t>;
+        const auto read = [&](const auto& self, Block by, std::size_t n) -> void {
+            if (n && nodes[n - 1].kind == Kind::Gather && nodes[n - 1].value)
+                for (const Origin& clause : nodes[n - 1].from) self(self, by, clause.first);
+            else if (n && by != Block(in[n], run[n]))
+                need[n] = true;
+        };
+        for (std::size_t n = 1; n <= count; ++n) {
+            const Node& x = nodes[n - 1];
+            const Block by(x.body ? n : in[n], x.body ? 0 : run[n]);
+            for (const std::size_t m : {x.a, x.b}) read(read, by, m);
+            for (const Origin& from : x.from)
+                x.place.empty() ? read(read, by, from.first) : void(need[from.first] = true);
+            need[n] = need[n] || (x.body && !x.place.empty());
+        }
+        // Each variable made from 0.0 where its loop's iteration begins.
+        const auto declare = [&](std::size_t loop) {
+            for (std::size_t n = 1; n <= count; ++n)
+                if (need[n] && home[n] == loop) {
+                    const Extent      e     = nodes[n - 1].extent;
+                    const std::string zeros = Dimensions(e).empty() ? "0.0"
+                                              : e.slices            ? "{{{0.0}}}"
+                                                                    : "{{0.0}}";
+                    held[n] = Declare("adjoint\x1f" + std::to_string(temporary_count_),
+                                      [&](const std::string& t) {
+                                          return std::vector<std::string>{
+                                              "double " + t + Dimensions(e) + " = " + zeros + ";"};
+                                      });
+                }
+        };
+        const auto statement = [&](std::vector<std::string> lines, std::set<std::string> writes) {
+            temporaries_->push_back({" ", "", std::move(lines), std::move(writes)});
+        };
         const auto at = [&](std::size_t n) -> Adjoints& {
             const Extent e = nodes[n - 1].extent;
             return adjoint[n] ? *adjoint[n]
@@ -6270,31 +6403,48 @@ private:
         };
         // A chain's passed on as it is made to each clause's node, there
         // where its condition holds.
-        const auto add = [&](const auto& self, std::size_t n, std::size_t k, Adjoint c) -> void {
+        const auto add = [&](const auto& self, std::size_t n, std::size_t k, Adjoint c,
+                             const std::string& place) -> void {
             const Node& x = nodes[n - 1];
-            if (x.kind != Kind::Gather || !x.value) return Into(at(n).cells[k], c);
-            for (std::size_t i = 0; c && i < x.from.size(); ++i) {
-                const std::size_t clause = x.from[i].first;
-                const Moving      where{Wrap(x.value->cells[i], sum) + " != 0", {}};
-                Adjoint           taken = c;
-                taken->zero             = false;
-                taken->moves            = Both(c->moves, std::make_shared<const Moving>(where));
-                self(self, clause, k % nodes[clause - 1].extent.count(), taken);
+            if (x.kind == Kind::Gather && x.value) {
+                for (std::size_t i = 0; c && i < x.from.size(); ++i) {
+                    const std::size_t clause = x.from[i].first;
+                    const Moving      where{Wrap(x.value->cells[i], sum) + " != 0", {}};
+                    Adjoint           taken = c;
+                    taken->zero             = false;
+                    taken->moves            = Both(c->moves, std::make_shared<const Moving>(where));
+                    self(self, clause, k % nodes[clause - 1].extent.count(), taken, "");
+                }
+                return;
             }
+            // A cell's gather from a held adjoint, which sums every reader of
+            // that cell as the interpreter's one node does, passes each on.
+            if (const auto [from, cell] = x.from.empty() ? Origin() : x.from[0];
+                x.kind == Kind::Gather && x.extent.count() == 1 && from && !held[from].empty())
+                return self(self, from, cell, c, x.place);
+            if (held[n].empty()) return Into(at(n).cells[k], c);
+            if (!c) return;
+            reached[n]              = true;
+            const std::string cell  = held[n] + (place.empty() ? Subscript(x.extent, k) : place);
+            Adjoint           total = Of(Atom(cell));
+            Into(total, c);
+            statement({cell + " = " + Unmarked(total->cells[0].text) + ";"}, {held[n]});
         };
         const auto into = [&](std::size_t n, Adjoints g) {
             if (!n) return;
             g = Reduce(std::move(g), nodes[n - 1].extent);
-            for (std::size_t k = 0; k < g.cells.size(); ++k) add(add, n, k, g.cells[k]);
+            for (std::size_t k = 0; k < g.cells.size(); ++k) add(add, n, k, g.cells[k], "");
         };
-        into(body, Adjoints{Extent{}, {Literal(Value(Number(1)))}});
         const auto times = [this](const Code& c, const Code& v) { return Mul(c, v); };
-        for (std::size_t n = nodes.size(); n > points.size(); --n) {
-            if (!adjoint[n]) continue;
-            Adjoints g = std::move(*adjoint[n]);
+        const auto one   = [&](std::size_t n) {
+            if (held[n].empty() ? !adjoint[n] : !reached[n]) return;
+            const Node& x = nodes[n - 1];
+            Adjoints    g{x.extent, {}};
+            if (held[n].empty()) g = std::move(*adjoint[n]);
+            for (std::size_t k = 0; !held[n].empty() && k < x.extent.count(); ++k)
+                g.cells.push_back(Of(Atom(held[n] + Subscript(x.extent, k))));
             for (Adjoint& c : g.cells)
                 if (c && !c->constant) c = Shared(*c);  // read by several products
-            const Node&       x = nodes[n - 1];
             const Code* const v = x.value ? &*x.value : nullptr;
             const Extent      a = x.a ? nodes[x.a - 1].extent : Extent{};
             switch (x.kind) {
@@ -6340,15 +6490,96 @@ private:
                     break;
                 case Kind::Gather:
                     for (std::size_t k = 0; k < x.from.size(); ++k)
-                        if (const auto [from, c] = x.from[k]; from) add(add, from, c, g.cells[k]);
+                        if (const auto [from, c] = x.from[k]; from)
+                            add(add, from, c, g.cells[k], x.place);
                     break;
             }
-        }
+        };
+        // A list's lines its statements read, and the arrays they add into.
+        const auto kept = [&](const std::vector<Temporary>& list, const std::string& indent,
+                              std::vector<std::string>& lines, std::set<std::string>& writes) {
+            std::string all;
+            for (const Temporary& t : list)
+                if (!t.writes.empty()) all += Joined(t.lines);
+            for (const Temporary* t : Kept(list, all)) {
+                for (const std::string& line : t->lines) lines.push_back(indent + Unmarked(line));
+                writes.insert(t->writes.begin(), t->writes.end());
+            }
+        };
+        const auto loop = [&](const auto& self, std::size_t l,
+                              const std::set<std::size_t>& last) -> void {
+            const Node& x = nodes[l - 1];
+            Adjoint     g = adjoint[l] ? adjoint[l]->cells[0] : Adjoint();
+            if (!held[l].empty()) g = reached[l] ? Some(Of(Atom(held[l] + x.place))) : Adjoint();
+            if (g && !g->constant) g = Shared(*g);
+            std::vector<Temporary>* const outer = temporaries_;
+            std::vector<Temporary>* const each = temporaries_ = &lists_.emplace_back();
+            std::vector<Temporary>*       shared              = nullptr;
+            std::string                   when;
+            const auto                    close = [&] {
+                std::vector<std::string> lines{"if (" + when + ") {"};
+                std::set<std::string>    writes;
+                if (shared) kept(*shared, "    ", lines, writes);
+                lines.push_back("}");
+                temporaries_ = each;
+                if (!writes.empty()) statement(lines, writes);
+                shared = nullptr;
+            };
+            declare(l);
+            add(add, x.a, 0, g, "");
+            for (std::size_t n = l - 1; n >= x.at;) {
+                std::string           cond;
+                std::set<std::size_t> now = last;
+                for (std::size_t r = l; home[n] != l && r != home[n]; r = in[r])
+                    if (now.insert(r).second)
+                        for (const auto& [var, c] : nodes[r - 1].vars)
+                            cond += (cond.empty() ? "" : " && ") + var + " == 0";
+                if (cond != when) {
+                    close();
+                    when = cond;
+                    if (!cond.empty()) shared = temporaries_ = &lists_.emplace_back();
+                }
+                if (!nodes[n - 1].body) {
+                    one(n--);
+                    continue;
+                }
+                self(self, n, now);
+                n = nodes[n - 1].at - 1;
+            }
+            close();
+            std::vector<std::string> lines, swept;
+            std::set<std::string>    writes;
+            std::string              indent;
+            kept(*each, "", swept, writes);
+            temporaries_ = outer;
+            if (writes.empty()) return;
+            for (const auto& [var, c] : x.vars) {
+                lines.push_back(indent + "for (int " + var + " = " + std::to_string(c - 1) + "; " +
+                                var + " >= 0; --" + var + ")");
+                indent += "    ";
+            }
+            lines.back() += " {";
+            for (const Temporary* t : Kept(*x.body, Joined(swept)))
+                for (const std::string& line : t->lines) lines.push_back(indent + Unmarked(line));
+            for (const std::string& line : swept) lines.push_back(indent + line);
+            lines.push_back(indent.substr(4) + "}");
+            statement(lines, writes);
+        };
+        declare(0);
+        into(body, Adjoints{Extent{}, {Literal(Value(Number(1)))}});
+        for (std::size_t n = count; n > points.size();)
+            if (nodes[n - 1].body) {
+                loop(loop, n, {});
+                n = nodes[n - 1].at - 1;
+            } else {
+                one(n--);
+            }
         // Each seed's adjoints, the seeds being the first nodes.
         std::vector<Code> parts;
         for (std::size_t s = 1; s <= points.size(); ++s) {
-            Code out = Literal(Value(points[s - 1].size));
-            for (std::size_t k = 0; adjoint[s] && k < out.cells.size(); ++k)
+            Code out = held[s].empty() ? Literal(Value(points[s - 1].size))
+                                       : Array(held[s], points[s - 1].size);
+            for (std::size_t k = 0; held[s].empty() && adjoint[s] && k < out.cells.size(); ++k)
                 if (const Adjoint& c = adjoint[s]->cells[k]) {
                     out.cells[k] = c->cells[0];
                     if (!c->constant) out.constant.reset();
@@ -6399,7 +6630,11 @@ private:
                 }
         }
         if (last - first >= max_terms)
-            throw Reason(more + (depth_ && !expression->Reduction() ? " under grad, for now" : ""));
+            throw Reason(more + (!depth_ || expression->Reduction() ? ""
+                                 : depth_ > 1
+                                     ? " under a derivative of a derivative, for now"
+                                     : " under grad by " + grad_ +
+                                           (single_ ? ", a single value" : "") + ", for now"));
         Code               total;
         bool               constant = true;
         std::vector<Value> terms;
@@ -7475,7 +7710,10 @@ private:
         Words(assignments, read);
         std::vector<const Temporary*> kept;
         for (auto temporary = declared.rbegin(); temporary != declared.rend(); ++temporary) {
-            if (!read.count(temporary->name)) continue;
+            if (!read.count(temporary->name) &&
+                std::ranges::none_of(temporary->writes,
+                                     [&](const auto& w) { return read.count(w); }))
+                continue;
             for (const std::string& line : temporary->lines) Words(line, read);
             kept.push_back(&*temporary);
         }
@@ -7591,7 +7829,7 @@ private:
                 write(write, at->first);
                 continue;
             }
-            Temporary copy{kept[t]->name, kept[t]->value, {}};
+            Temporary copy{kept[t]->name, kept[t]->value, {}, kept[t]->writes};
             for (const std::string& line : kept[t]->lines) copy.lines.push_back(write(write, line));
             numbered.push_back(std::move(copy));
         }
@@ -7667,32 +7905,47 @@ private:
         std::vector<std::string>           loads(functions), stores(functions);
         for (std::size_t f = 0; f < functions; ++f)
             for (std::size_t t = first[f]; t < first[f + 1]; ++t) Words(texts[t], words[f]);
+        // A statement's arrays, which an earlier temporary declares, are stored
+        // after each part that adds into them, a later one reading them.
+        std::set<std::string> varied;
+        for (const Temporary& t : kept) varied.insert(t.writes.begin(), t.writes.end());
         for (std::size_t f = 0; f < functions; ++f)
-            for (std::size_t t = first[f]; t < first[f + 1] && t < kept.size(); ++t) {
-                // 'const double t5_ = ...;', or an array, 'double t5_[3][3] = {...};'.
-                const std::string& name  = kept[t].name;
-                const std::string& line  = kept[t].lines[0];
-                // or a sum's accumulator, 'double t5_ = -0.0;'.
-                const bool array = !line.starts_with("const ") && line.find('[') < line.find(';');
-                const std::size_t start = line.starts_with("const ") ? 6 : 0;
-                const std::string member =
-                    array ? line.substr(0, line.find_first_of(" ;", line.find(name)))
-                          : line.substr(start, line.find(" = ") - start);
-                const auto copy = [&](const std::string& to, const std::string& from) {
-                    return array ? "    memcpy(" + to + ", " + from + ", sizeof " + name + ");\n"
-                                 : "    " + to + " = " + from + ";\n";
-                };
-                bool read = false;
-                for (std::size_t later = f + 1; later < functions; ++later)
-                    if (words[later].count(name)) {
-                        read = true;
-                        loads[later] += array ? "    " + member + ";\n" + copy(name, "v_->" + name)
-                                              : "    const " + member + " = v_->" + name + ";\n";
-                    }
-                if (!read) continue;
-                scratch_[Place(home)] += "    " + member + ";\n";
-                stores[f] += copy("v_->" + name, name);
-            }
+            for (std::size_t t = first[f]; t < first[f + 1] && t < kept.size(); ++t)
+                for (const std::string& name :
+                     kept[t].writes.empty() ? std::set{kept[t].name} : kept[t].writes) {
+                    const auto declared = std::ranges::find(kept, name, &Temporary::name);
+                    if (declared == kept.end()) continue;  // a loop's own
+                    const bool own = &*declared == &kept[t];
+                    // 'const double t5_ = ...;', or an array, 'double t5_[3][3] = {...};'.
+                    const std::string& line = declared->lines[0];
+                    // or a sum's accumulator, 'double t5_ = -0.0;'.
+                    const bool array =
+                        !line.starts_with("const ") && line.find('[') < line.find(';');
+                    const std::size_t start = line.starts_with("const ") ? 6 : 0;
+                    const std::string member =
+                        array ? line.substr(0, line.find_first_of(" ;", line.find(name)))
+                              : line.substr(start, line.find(" = ") - start);
+                    const auto copy = [&](const std::string& to, const std::string& from) {
+                        return array
+                                   ? "    memcpy(" + to + ", " + from + ", sizeof " + name + ");\n"
+                                   : "    " + to + " = " + from + ";\n";
+                    };
+                    bool read = false;
+                    for (std::size_t later = f + 1; later < functions; ++later)
+                        if (words[later].count(name)) {
+                            read = true;
+                            if (own)
+                                loads[later] +=
+                                    array
+                                        ? "    " + member + ";\n" + copy(name, "v_->" + name)
+                                        : "    " + std::string(varied.count(name) ? "" : "const ") +
+                                              member + " = v_->" + name + ";\n";
+                        }
+                    if (!read) continue;
+                    if (own) scratch_[Place(home)] += "    " + member + ";\n";
+                    if (stores[f].find(copy("v_->" + name, name)) == std::string::npos)
+                        stores[f] += copy("v_->" + name, name);
+                }
         std::string out;
         for (std::size_t f = 0; f < functions; ++f) {
             // Passed the values only where it carries some: there may be none.
@@ -8619,6 +8872,8 @@ private:
     std::vector<std::size_t>           at_;
     std::vector<Value>                 placing_ = std::vector<Value>(3, Value(Number(1)));
     std::set<const Expression<Value>*> looping_;
+    std::map<std::string, unsigned>    moving_;          // a body's temporaries' loops, by name
+    bool                               single_ = false;  // the grad compiled is by single values
     std::vector<std::pair<std::string, std::string>> tables_;
     std::map<std::string, Accumulator>       totals_;             // by key
     Code        code_;

@@ -4063,7 +4063,7 @@ if(NOT PART OR PART GREATER 6 OR PART MATCHES "^spec_cellsweep")
              "    m_n = sum_(k=1)^1001 x_n*[1; 2]/k\n"
              "    r(x)_0 = x\n    r(x)_k = r(x)_(k-1)/2 + 1\n}\n")
         set(args --compile cellloops_refused.ink refused)
-        string(CONCAT stdout "cannot compile a: a sum or a product of more than 1000 terms under grad, for now\n"
+        string(CONCAT stdout "cannot compile a: a sum or a product of more than 1000 terms under grad by t, a single value, for now\n"
                       "cannot compile b: a sum or a product of more than 1000 terms whose term reads y_n at a place that is no sum of whole multiples of i and j and a constant, for now\n"
                       "cannot compile c: a sum or a product of more than 1000 terms whose term reads k in an exponent, for now\n"
                       "cannot compile d: a sum or a product of more than 1000 terms whose term reads k in a call of max, for now\n"

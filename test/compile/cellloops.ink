@@ -152,9 +152,9 @@ gatex = act(y_n = Z(n))
 
 # Written out as today: 'guarded', whose guard reads its place, i == 1, so
 # that its chain is not the same at every cell, and 'pull', whose sq of
-# 1024 cells is under grad, which stays unrolled until the sweep runs
-# through loops. Neither header holds a loop's index; pull's d_n is 3/4,
-# ws's cell 999, at every n.
+# 1024 cells is under grad by a single value, forward mode, which does not
+# loop (cellsweep.ink). Neither header holds a loop's index; pull's d_n is
+# 3/4, ws's cell 999, at every n.
 guarded(y_n[i<=1024]) = {
     g_n[i<=1024] | i == 1 = 0
     g_n[i<=1024] = y_n[i - 1]
@@ -171,8 +171,8 @@ pulled = pull(x_n = ~(n/7))
 # above, the objective at n = 0 976.5610650510209 summed by rows and
 # 976.5610650510386 in one sum; their headers are under 8,000, 10,000 and 45,000 bytes, where
 # forward was 1,006,007 and nested 2,106,456, and flattened was refused, "a
-# sum or a product of more than 1000 terms". sensitivity stays unrolled,
-# its step as today's, its defaults set by loops in init.
+# sum or a product of more than 1000 terms". sensitivity's sweep loops too,
+# as cellsweep.ink's tank.
 left(i) = mod(i-2,64)+1
 right(i) = mod(i,64)+1
 step(u,p,c)[i<=64,j<=64] = 2*u[i,j]-p[i,j]+c[i,j]^2*(u[left(i),j]+u[right(i),j]+u[i,left(j)]+u[i,right(j)]-4*u[i,j])
@@ -214,7 +214,7 @@ tankflat = flattened(u_n = V64(n), p_n = V64(n - 1))
 #
 # with y_n of 1600 cells:
 #
-#     cannot compile a: a sum or a product of more than 1000 terms under grad, for now
+#     cannot compile a: a sum or a product of more than 1000 terms under grad by t, a single value, for now
 #     cannot compile b: a sum or a product of more than 1000 terms whose term reads y_n at a place that is no sum of whole multiples of i and j and a constant, for now
 #     cannot compile c: a sum or a product of more than 1000 terms whose term reads k in an exponent, for now
 #     cannot compile d: a sum or a product of more than 1000 terms whose term reads k in a call of max, for now
