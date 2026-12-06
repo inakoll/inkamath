@@ -4033,7 +4033,7 @@ if(NOT PART OR PART GREATER 6 OR PART MATCHES "^spec_cellsweep")
         # A value of 1100 cells that reads only its place, a constant matrix.
         file(WRITE "${OUT}/cellloops_placed.ink" "pv[i<=1100] = mod(i, 4)/4\n"
              "placed(y_n[i<=1100]) = {\n    x_n[i<=1100] = y_n[i]*pv[i]\n}\n")
-        set(args --compile cellloops_placed.ink placed -o placed.h)
+        set(args --compile cellloops_sweepplaced.ink placed -o placed.h)
         check(compile_cellloops_placed)
         like(compile_cellloops_placed placed.h
              "\nstatic const double placed_table#_[1100] = {0.25, 0.5, 0.75, 0.0, 0.25, "
@@ -4290,12 +4290,14 @@ use cellsweep
             strict(compile_cellsweep_${name} ${model}.h ${warn})
         endforeach()
         # The sum's sweep counting down; what every term shares and what
-        # every cell of lift shares, each swept in its loop's last iteration;
-        # and no loop for the sum's value, which nobody reads.
+        # every cell of lift shares, each swept in its loop's last iteration:
+        # the inner sum and lift's nest in the sum's, apart, the read of
+        # lift's cell between them, and v[1]*v[2] in lift's; and no loop for
+        # the sum's value, which nobody reads.
         if(EXISTS "${OUT}/pinch.h")
             like(compile_cellsweep_pinch pinch.h "for (int k1_ = 1000; k1_ >= 0; --k1_)"
                  "if (k1_ == 0)")
-            times(compile_cellsweep_pinch pinch.h "_ == 0)" 2)
+            times(compile_cellsweep_pinch pinch.h "_ == 0)" 3)
             times(compile_cellsweep_pinch pinch.h "for (int k1_ = 0;" 0)
             smaller(compile_cellsweep_pinch pinch.h 8000)
         endif()
@@ -4314,7 +4316,8 @@ use cellsweep
             times(compile_cellsweep_rods rods.h "for (int k1_ = 1023; k1_ >= 0; --k1_)" 2)
             times(compile_cellsweep_rods rods.h "for (int k1_ = 0;" 0)
             times(compile_cellsweep_rods rods.h "static const int rods_table" 2)
-            smaller(compile_cellsweep_rods rods.h 20000)
+            # Its init writes cond's 1024 defaults out, 26 KB, as 2.5.0 does.
+            smaller(compile_cellsweep_rods rods.h 45000)
         endif()
         # Three arrays of [33][40], the step's cells, their adjoint and the
         # point's, so none added to the forward pass, and no loop of the
@@ -4411,6 +4414,27 @@ use cellsweep
         seqcells(guards guards "guards: 6 ${inexact}" "guards\\.g${within0}")
         if(EXISTS "${OUT}/guards.c")
             holds(compile_cellsweep_guard guards.c "_step1_(")
+            # An adjoint array stored after two parts, each adding into it.
+            file(READ "${OUT}/guards.c" text)
+            string(REGEX MATCHALL "memcpy\\(v_->t[0-9]+_, " stores "${text}")
+            string(REPLACE ";" "," parts "${text}")
+            string(REPLACE "static CHECKED_NOINLINE_ void" ";" parts "${parts}")
+            set(crossed "")
+            foreach(store IN LISTS stores)
+                string(REGEX REPLACE "memcpy\\(v_->(t[0-9]+_), " "\\1" array "${store}")
+                set(adding 0)
+                foreach(part IN LISTS parts)
+                    if(part MATCHES "${array}\\[[a-z0-9_]+\\]\\[0\\] = ${array}\\[")
+                        math(EXPR adding "${adding} + 1")
+                    endif()
+                endforeach()
+                if(adding GREATER 1)
+                    set(crossed 1)
+                endif()
+            endforeach()
+            if(NOT crossed)
+                message(SEND_ERROR "compile_cellsweep_guard: no adjoint of guards.c is added into in two parts")
+            endif()
         endif()
         set(float --float)
         seqcells(guards guardsf "guards: 6 steps from 0 in float, against exact values until 0 and inexact ones from there"

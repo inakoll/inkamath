@@ -118,9 +118,9 @@ rodz = rods(y_n = Z(n))
 # 'guarding', the split: h's 1000 cells, at the threshold, are written out,
 # and so is their sweep, inside gd's under 'if (i1_ == 0)', some 2000
 # lines, so that the step splits, its check guards.c holding '_step1_('.
-# z's adjoint is added to by energy(z)'s loop, by gd's and by h's lines, in
-# parts of their own, and read in a later part: an addition not carried
-# past the part that made it is lost, and g with it. At Z, in double and
+# z's adjoint is added to by energy(z)'s loop in one part and by gd's, h's
+# lines inside it, in another, and read in a later part: an addition not
+# carried past the part that made it is lost, and g with it. At Z, in double and
 # in float, Python's floats in the step's order 1.7 units at most:
 #
 #     guards: 6 steps from 0, against exact values until 0 and inexact ones from there
