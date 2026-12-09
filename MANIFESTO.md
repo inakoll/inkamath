@@ -452,6 +452,58 @@ Two features that would do more for a student than any target:
   and then sees the textbook remedy converge, learns what a framework hides
   behind a library function.
 
+### Certificates
+
+The oracle tests the compiled step against the model on the inputs each
+instance gives it, and proves nothing for the inputs it was not given. A proof
+assistant can carry that to every input, and machine-written proofs of
+millions of lines, checked by a small kernel, are no longer out of reach. That
+such a proof can be written does not say what it should state, nor that it is
+worth its price. What follows is the scope a study settled on, not a plan.
+
+The objective: each header ships with a certificate, checked by a standard
+tool, that over the input ranges the model declares and a stated horizon the
+C has no run-time error and each output is within a proven bound of the
+model's exact value. It certifies the step against the model, what the oracle
+measures today, and nothing above or below. That is what a certification file
+asks of one model and its code, and the one thing the exact interpreter is
+placed to give: a qualified generator such as SCADE's answers for the model's
+floating-point meaning, not for its distance from the mathematics.
+
+What the certificate rests on, and so must include:
+
+- **The model's margins and stability.** A guard, a clamp or a `max` near its
+  threshold can take the other branch in doubles, and no small bound then
+  holds: every decision's margin must be proven to exceed the error over the
+  ranges. A model that does not contract, as the wave tank conserves its
+  energy, makes a bound over a long horizon vacuous unless its stability is
+  proven first.
+- **A formal semantics** of the fragment the certificate covers, since its
+  statement is written in it.
+- **Proven error bounds** for the prelude's transcendentals, measured today
+  (`DESIGN.md`, C225), or correctly rounded ones.
+- **The floating-point assumptions, stated:** IEEE doubles, round to nearest,
+  no contraction, no extended precision.
+
+What it leaves out, and why:
+
+- **Whether the model is the physics,** which no proof shows, and whether it
+  meets its requirements, provable for linear models, for some others given a
+  person's invariant, and undecidable in general for guards with dynamics.
+  Design errors live there, and someone who understands the physics reads the
+  model for them; the notation exists to make that reading easy.
+- **A proof of the compiler.** Checking each output gives the same assurance,
+  leaves the compiler free to change, and a checker of outputs is qualified
+  more lightly than a code generator (DO-330).
+- **The interpreter, the C compiler and the hardware,** trusted, as the proof
+  checker's kernel is. CompCert would carry the meaning to assembly; nothing
+  here needs it.
+
+The limit is the model's text on one side and the IEEE machine on the other.
+A first step, if one is taken: the tank's `forward` with declared ranges,
+certified over a fixed horizon, a loose bound counting as success. Declaring
+ranges and a horizon is a change to the language, and would run as one.
+
 ## A paper conformance suite
 
 The method `DESIGN.md` uses for the language itself carries over:
@@ -563,3 +615,7 @@ Recorded so that they are asked before they are answered by accident.
   what demoted it, and what is the smallest machine-readable format to show
   it? Carried before a C API or such a format reads it, it is an abstraction
   with nothing to serve (`CLAUDE.md` §2), so only the question is recorded.
+- Is a certificate's statement, generated from the model by the front end
+  that also writes the C, independent enough for an assessor when it is short
+  enough to read against the model, or does it need a second front end, or a
+  proven interpreter?
