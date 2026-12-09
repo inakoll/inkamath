@@ -11303,12 +11303,13 @@ After an external review of README, MANIFESTO and the conformance suite
 (2026-10-12): its directions, ranked. Its open questions are in
 `MANIFESTO.md`.
 
-- `[done]` **Loops in generated code**, a phase of its own: increments 1 to 3
-  specified, about 220 lines, and 4 and 5, some 700, deferred (the owner,
-  2026-10-13), then taken for the owner's tank by 2.5.0 and 2.6.0
-  (*Definitions by cells as loops*, *The sweep through loops*). Each increment is a refactor of headers: no golden,
-  `--check` report or refusal moves, and every value is the same double,
-  a NaN's sign and payload aside, which C leaves to the compiler.
+- `[done]` **Loops in generated code**, a phase of its own: increments 1
+  to 3 specified, about 220 lines, and 4 and 5, some 700, deferred (the
+  owner, 2026-10-13), then taken for the owner's tank by 2.5.0 and 2.6.0
+  (*Definitions by cells as loops*, *The sweep through loops*). Each of
+  1 to 3 is a refactor of headers: no golden, `--check` report or
+  refusal moves, and every value is the same double, a NaN's sign and
+  payload aside, which C leaves to the compiler.
 
   Where the loops are lost. A value is a `Code`, its `cells` one C
   expression each, row by row, and every operation writes them one by
