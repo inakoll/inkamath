@@ -387,8 +387,10 @@ Taken at its smallest: a product, the sweep and same-shaped terms are loops,
 each written by the operation that knows its kind, parallel over cells or a
 reduction (`DESIGN.md`, *Loops in generated code*), and `--float` is a mode of
 the one printer. A tree of loops is not written: for C it would remove less
-than it adds. Increments 4 and 5, a definition by cells as one loop body and
-the reverse sweep through it, wait for a model that needs them.
+than it adds. Increments 4 and 5 took a definition by cells and a sum past
+a thousand terms as loops, and the reverse sweep through them, for a wave
+tank of 64 by 64 cells (`DESIGN.md`, *Definitions by cells as loops*, *The
+sweep through loops*).
 
 None of these is written until an entry of the conformance suite needs it: a
 printer is justified by a model that cannot be served without it, and arrives
@@ -599,8 +601,8 @@ Recorded so that they are asked before they are answered by accident.
 - Where does data come from beyond files of definitions, a stream or a
   sensor?
 - Do the loops' writers serve OpenMP, SIMD and CUDA as modes, as they serve
-  C, once increments 4 and 5 make a definition by cells and its sweep one
-  loop each, or does a second target need a tree of loops, and would it
+  C, now that increments 4 and 5 make a definition by cells and its sweep
+  one loop each, or does a second target need a tree of loops, and would it
   remove more than it adds?
 - Is a definition the host implements, a QP solver called from the step,
   named when compiling and held by `--check` to the `.ink` definition it

@@ -11305,7 +11305,8 @@ After an external review of README, MANIFESTO and the conformance suite
 
 - `[done]` **Loops in generated code**, a phase of its own: increments 1 to 3
   specified, about 220 lines, and 4 and 5, some 700, deferred (the owner,
-  2026-10-13). Each increment is a refactor of headers: no golden,
+  2026-10-13), then taken for the owner's tank by 2.5.0 and 2.6.0
+  (*Definitions by cells as loops*, *The sweep through loops*). Each increment is a refactor of headers: no golden,
   `--check` report or refusal moves, and every value is the same double,
   a NaN's sign and payload aside, which C leaves to the compiler.
 
@@ -15471,9 +15472,10 @@ checked: what it asked of the compiler, each with its smallest change.
   to disturb. On the forward-mode header's prototype, `saliency`'s 100
   steps take 7.7 s of `--check`, 0.16 of them compiling, and the three
   runs three quarters of the rest.
-- **The compiled sum's thousand terms**: a LeNet-sized layer's dot product
-  over a batch would pass `max_terms`, which bounds an unrolled sum written
-  as lines of C, not a loop.
+- `[done]` **The compiled sum's thousand terms**: a LeNet-sized layer's dot
+  product over a batch would pass `max_terms`, which bounds an unrolled sum
+  written as lines of C, not a loop. Such a sum is a loop since 2.5.0, and
+  under a reverse grad since 2.6.0.
 - **Layer norm by cells, a README example**: the exploration wrote five
   definitions, row statistics split out by hand; `transformer.ink` needs
   two. Deferred with the README.
