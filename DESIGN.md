@@ -15593,3 +15593,12 @@ external review of 2026-10-12), by the owner's tank:
   ternary chosen per cell, each clause's reads checked only at the places
   where it is taken; or the edges peeled, the nest over the interior and
   the boundary's cells written out.
+
+From the implementation review of the sweep through loops:
+
+- **A grad inside a reverse grad, past 1000 cells**: with
+  `g_n = grad_(w = y_n) (damp(w)[5]*damp(w)[N] + grad_(t = x_n) t^2*w[1])`
+  the inner grad sends the outer one to forward mode, a pass per cell, and
+  `--compile` takes 240 to 320 s at N = 1001 or 1100 with `damp(y)[i] =
+  2*y[i]`, past 40 minutes with a costlier `damp`, under 2.5.0 and 2.6.0
+  alike: some N^3 growth.
